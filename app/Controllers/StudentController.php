@@ -99,18 +99,21 @@ final class StudentController extends Controller
             'full_name'      => 'required|string|min:3|max:150',
             'gender'         => 'required|in:male,female',
             'birth_date'     => 'nullable|date',
-            'national_id'    => 'required|digits:10',
+            'national_id'    => 'nullable|digits:10',
             'school_number'  => 'required|digits_between:1,12',
             'class_id'       => 'required|int|min:1',
             'guardian_name'  => 'nullable|string|max:150',
             'guardian_phone' => 'nullable|phone',
             'status'         => 'required|in:active,inactive',
-        ]);
+        ] + (can([Auth::ADMIN]) ? [
+            'monthly_fee'    => 'nullable|numeric|min:0|max:10000000',
+            'fee_note'       => 'nullable|string|max:100',
+        ] : []));
         if (!$errors) {
             if (!ClassRoom::find((int) $d['class_id'])) {
                 $errors['class_id'] = 'القسم المختار غير موجود.';
             }
-            if (Student::duplicateField('national_id', (string) $d['national_id'], $exceptId)) {
+            if ($d['national_id'] !== null && Student::duplicateField('national_id', (string) $d['national_id'], $exceptId)) {
                 $errors['national_id'] = 'الرقم الوطني مسجل لتلميذ آخر.';
             }
             if (Student::duplicateField('school_number', (string) $d['school_number'], $exceptId)) {
@@ -203,8 +206,9 @@ final class StudentController extends Controller
         $rows = array_map(static fn($s) => [
             $s['school_number'], $s['full_name'], gender_label($s['gender']), $s['birth_date'], $s['national_id'],
             $s['class_name'], $s['guardian_name'], $s['guardian_phone'], $s['status'] === 'active' ? 'نشط' : 'غير نشط',
+            $s['monthly_fee'] === null ? '' : ((float) $s['monthly_fee'] > 0 ? $s['monthly_fee'] : 'معفى'), $s['fee_note'],
         ], Student::search($f));
-        Csv::download('students', ['الرقم المدرسي', 'الاسم', 'الجنس', 'تاريخ الميلاد', 'الرقم الوطني', 'القسم', 'الوكيل', 'هاتف الوكيل', 'الحالة'], $rows);
+        Csv::download('students', ['الرقم المدرسي', 'الاسم', 'الجنس', 'تاريخ الميلاد', 'الرقم الوطني', 'القسم', 'الوكيل', 'هاتف الوكيل', 'الحالة', 'رسوم خاصة', 'سبب التخفيض'], $rows);
     }
 
     public function printList(): void

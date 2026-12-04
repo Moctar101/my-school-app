@@ -50,6 +50,7 @@ $router->get('/students/{id}', [C\StudentController::class, 'show'], ALL);
 $router->get('/students/{id}/edit', [C\StudentController::class, 'edit'], STAFF);
 $router->post('/students/{id}', [C\StudentController::class, 'update'], STAFF);
 $router->post('/students/{id}/delete', [C\StudentController::class, 'destroy'], ADMIN);
+$router->get('/students/{id}/statement', [C\PaymentController::class, 'statement'], FINANCE);
 $router->get('/students/{id}/photo', [C\MediaController::class, 'studentPhoto'], ALL);
 $router->get('/api/students', [C\StudentController::class, 'apiSearch'], ALL);
 

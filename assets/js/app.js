@@ -287,25 +287,61 @@
     var detail = form.querySelector('[data-total-detail]');
     var timer = null, items = [], active = -1;
 
+    var typeSel = form.querySelector('[data-fee-type]');
+    var amount = form.querySelector('[data-amount]');
+    var dueLabel = form.querySelector('[data-due-label]');
+    var isMonthly = function () { return !typeSel || typeSel.value === 'monthly'; };
+
     function recalc() {
+      if (!isMonthly()) {
+        total.textContent = fmt(Number(amount.value) || 0);
+        detail.textContent = '';
+        return;
+      }
       var n = $$('[data-months] input:checked', form).length;
       var f = Number(fee.value) || 0;
       total.textContent = fmt(n * f);
       detail.textContent = n ? '(' + n + ' × ' + fmt(f) + ')' : '';
     }
-    form.addEventListener('change', recalc);
+    function syncType() {
+      var m = isMonthly();
+      $$('[data-monthly-only]', form).forEach(function (x) { x.hidden = !m; });
+      $$('[data-other-only]', form).forEach(function (x) { x.hidden = m; });
+      recalc();
+    }
+    if (typeSel) typeSel.addEventListener('change', syncType);
+    if (amount) amount.addEventListener('input', recalc);
+    form.addEventListener('change', function (e) {
+      // شهر جزئي: اقتراح المبلغ المتبقي عند اختياره وحده
+      var t = e.target;
+      if (t.matches && t.matches('[data-months] input') && t.checked && t.dataset.remaining) {
+        var checked = $$('[data-months] input:checked', form);
+        if (checked.length === 1) fee.value = Math.round(Number(t.dataset.remaining));
+      }
+      recalc();
+    });
     fee.addEventListener('input', recalc);
-    recalc();
+    syncType();
 
-    function setPaid(paid) {
+    // months: period => {status, remaining}
+    function setState(months, due) {
       $$('[data-months] input', form).forEach(function (cb) {
-        var isPaid = paid.indexOf(cb.value) !== -1;
-        cb.disabled = isPaid;
-        if (isPaid) cb.checked = false;
+        var st = (months && months[cb.value]) || { status: 'unpaid', remaining: null };
+        var closed = st.status === 'paid' || st.status === 'exempt';
+        cb.disabled = closed;
+        if (closed) cb.checked = false;
+        if (st.status === 'partial' && st.remaining !== null) cb.dataset.remaining = st.remaining; else delete cb.dataset.remaining;
         var lab = form.querySelector('label[for="' + cb.id + '"]');
-        lab.classList.toggle('is-paid', isPaid);
-        lab.querySelector('small').textContent = isPaid ? 'مدفوع' : cb.value.substr(0, 4);
+        lab.classList.toggle('is-paid', closed);
+        lab.classList.toggle('is-partial', st.status === 'partial');
+        lab.querySelector('small').textContent = st.status === 'paid' ? 'مدفوع' : st.status === 'exempt' ? 'معفى'
+          : st.status === 'partial' ? 'باقي ' + (st.remaining !== null ? fmt(st.remaining) : '') : (cb.dataset.year || '');
       });
+      if (due !== undefined) {
+        fee.dataset.due = due === null ? '' : due;
+        fee.value = due ? Math.round(due) : '';
+        if (dueLabel) dueLabel.textContent = due === null ? 'الرسوم غير محددة' : (due > 0 ? 'الرسوم: ' + fmt(due) + ' أوقية' : 'معفى من الرسوم');
+      }
       recalc();
     }
     function choose(s) {
@@ -317,7 +353,7 @@
       picked.classList.remove('d-none');
       searchBox.classList.add('d-none');
       list.hidden = true;
-      getJSON('/api/students/' + encodeURIComponent(s.id) + '/paid').then(function (r) { if (r.ok) setPaid(r.paid || []); }).catch(function () {});
+      getJSON('/api/students/' + encodeURIComponent(s.id) + '/paid').then(function (r) { if (r.ok) setState(r.months || {}, r.due); }).catch(function () {});
     }
     function render() {
       list.textContent = '';
@@ -353,13 +389,18 @@
     }
     var change = form.querySelector('[data-action="change-student"]');
     if (change) change.addEventListener('click', function () {
-      idInput.value = ''; picked.classList.add('d-none'); searchBox.classList.remove('d-none'); setPaid([]); q.value = ''; q.focus();
+      idInput.value = ''; picked.classList.add('d-none'); searchBox.classList.remove('d-none'); setState({}); q.value = ''; q.focus();
     });
     form.addEventListener('submit', function (e) {
       var msg = null;
       if (!idInput.value || idInput.value === '0') msg = 'اختر التلميذ أولاً.';
+      else if (!isMonthly()) { if (!(Number(amount.value) > 0)) msg = 'أدخل المبلغ المدفوع.'; }
       else if (!$$('[data-months] input:checked', form).length) msg = 'اختر شهراً واحداً على الأقل.';
       else if (!(Number(fee.value) > 0)) msg = 'أدخل مبلغ الرسوم الشهرية.';
+      else {
+        var over = $$('[data-months] input:checked', form).filter(function (cb) { return cb.dataset.remaining && Number(fee.value) > Number(cb.dataset.remaining) + 0.001; });
+        if (over.length) msg = 'المبلغ يتجاوز المتبقي من شهر جزئي (' + fmt(Number(over[0].dataset.remaining)) + ' أوقية).';
+      }
       if (msg) {
         e.preventDefault(); e.stopImmediatePropagation();
         var a = form.querySelector('.alert'); if (!a) { a = el('div', 'alert alert-danger'); a.setAttribute('role', 'alert'); form.prepend(a); }

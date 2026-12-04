@@ -76,7 +76,7 @@ final class AttendanceController extends Controller
         $this->view('attendance/index', [
             'pageTitle' => 'سجل الغياب',
             'records'   => DB::all(
-                "SELECT a.*, s.full_name, s.school_number, s.guardian_phone, c.name AS class_name, sub.name_ar AS subject_name, u.full_name AS recorded_by_name
+                "SELECT a.*, s.full_name, s.school_number, s.guardian_phone, s.guardian_name, c.name AS class_name, sub.name_ar AS subject_name, u.full_name AS recorded_by_name
                  $base ORDER BY a.date DESC, c.name, s.full_name LIMIT ? OFFSET ?",
                 [...$p, $pg->perPage, $pg->offset()]
             ),
@@ -242,7 +242,13 @@ final class AttendanceController extends Controller
              WHERE a.student_id = ? AND a.school_id = ? AND a.date BETWEEN ? AND ? ORDER BY a.date, a.period',
             [$id, sid(), $from, $to]
         );
-        $this->view('attendance/notice', ['pageTitle' => 'إشعار غياب', 'student' => $student, 'rows' => $rows, 'month' => $month], 'print');
+        $dates = array_values(array_unique(array_map(static fn($r) => $r['date'], array_filter($rows, static fn($r) => $r['status'] !== 'excused'))));
+        $wa = $dates ? wa_link($student['guardian_phone'], fill_template((string) \App\Core\Settings::get('wa_absence'), [
+            'guardian' => $student['guardian_name'] ?: '', 'student' => $student['full_name'], 'class' => $student['class_name'],
+            'date' => implode('، ', $dates), 'school' => \App\Core\Settings::get('school_name', ''),
+        ])) : null;
+        $this->view('attendance/notice', ['pageTitle' => 'إشعار غياب', 'student' => $student, 'rows' => $rows, 'month' => $month,
+            'waLink' => $wa, 'backUrl' => url('/students/' . $id)], 'print');
     }
 
     // ------------------------------------------------------------------

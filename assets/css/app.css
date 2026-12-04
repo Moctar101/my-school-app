@@ -452,3 +452,13 @@ thead .sticky-col, tfoot .sticky-col { background: var(--surface-2); }
 .coef-badge { display: inline-block; min-width: 2rem; text-align: center; padding: .1rem .45rem; border-radius: 6px; background: var(--green-soft); color: var(--green-strong); font-weight: 600; }
 .ltr-block { direction: ltr; text-align: left; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* ---------- الإصدار 4: دفع جزئي، إعفاء، واتساب ---------- */
+.fee.partial { background: color-mix(in srgb, #e07b1a 18%, transparent); color: #9a4d06; border: 1px solid color-mix(in srgb, #e07b1a 45%, transparent); }
+:root[data-theme="dark"] .fee.partial { color: #f5a35b; }
+.fee.exempt { color: var(--muted); font-weight: 500; font-size: .75rem; }
+.month-pick.is-partial { border-color: #e07b1a; }
+.month-pick.is-partial small { color: #9a4d06; font-weight: 600; }
+.fee-badge { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.btn-whatsapp { background: #25d366; border-color: #25d366; color: #fff; }
+.btn-whatsapp:hover, .btn-whatsapp:focus { background: #1ebe5b; border-color: #1ebe5b; color: #fff; }

@@ -45,6 +45,14 @@ foreach ($months as $k => $m) {
       </tbody></table>
     </section>
     <section class="panel">
+      <header class="panel-head"><h2>المداخيل حسب النوع وطريقة الدفع</h2></header>
+      <table class="table table-sm mb-0"><tbody>
+        <?php foreach ($byType as $t): ?><tr><td><?= e(App\Models\Fee::typeLabel($t['k'])) ?></td><td class="num fw-semibold"><?= money($t['total'], false) ?></td></tr><?php endforeach; ?>
+        <?php foreach ($byMethod as $t): ?><tr class="text-body-secondary"><td><i class="bi bi-wallet2"></i> <?= e(App\Models\Fee::methodLabel($t['k'])) ?></td><td class="num"><?= money($t['total'], false) ?></td></tr><?php endforeach; ?>
+        <?php if (!$byType): ?><tr><td class="text-body-secondary">لا بيانات</td></tr><?php endif; ?>
+      </tbody></table>
+    </section>
+    <section class="panel">
       <header class="panel-head"><h2>المصاريف حسب التصنيف</h2></header>
       <table class="table table-sm mb-0"><tbody>
         <?php foreach ($byCategory as $c): ?><tr><td><?= e($c['category'] ?: 'بدون تصنيف') ?></td><td class="num fw-semibold"><?= money($c['total'], false) ?></td></tr><?php endforeach; ?>

@@ -37,9 +37,9 @@ $action = $editing ? url('/students/' . $s['id']) : url('/students');
         <input type="date" class="form-control" id="birth_date" name="birth_date" max="<?= e(today()) ?>" value="<?= e($v('birth_date')) ?>">
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="national_id">الرقم الوطني <span class="req">*</span></label>
-        <input class="form-control num" id="national_id" name="national_id" inputmode="numeric" pattern="\d{10}" maxlength="10" required dir="ltr" value="<?= e($v('national_id')) ?>" data-digits>
-        <div class="form-text">10 أرقام</div>
+        <label class="form-label" for="national_id">الرقم الوطني (NNI)</label>
+        <input class="form-control num" id="national_id" name="national_id" inputmode="numeric" pattern="\d{10}" maxlength="10" dir="ltr" value="<?= e($v('national_id')) ?>" data-digits>
+        <div class="form-text">10 أرقام — اختياري (كثير من تلاميذ الأساسي بلا رقم وطني بعد)</div>
       </div>
       <div class="col-md-4">
         <label class="form-label" for="school_number">الرقم المدرسي <span class="req">*</span></label>
@@ -85,6 +85,23 @@ $action = $editing ? url('/students/' . $s['id']) : url('/students');
       </div>
     </div>
   </fieldset>
+
+  <?php if (can([1])): ?>
+  <fieldset>
+    <legend>الرسوم الشهرية</legend>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="monthly_fee">رسوم خاصة بالتلميذ (أوقية)</label>
+        <input type="number" class="form-control num" id="monthly_fee" name="monthly_fee" min="0" step="1" value="<?= e($v('monthly_fee') === null || $v('monthly_fee') === '' ? '' : (int) $v('monthly_fee')) ?>" placeholder="رسوم القسم">
+        <div class="form-text">اتركه فارغاً لتطبيق رسوم القسم/المدرسة، و<b>0</b> = معفى.</div>
+      </div>
+      <div class="col-md-8">
+        <label class="form-label" for="fee_note">سبب التخفيض أو الإعفاء</label>
+        <input class="form-control" id="fee_note" name="fee_note" maxlength="100" value="<?= e($v('fee_note')) ?>" placeholder="مثال: تخفيض الإخوة، منحة، ابن موظف">
+      </div>
+    </div>
+  </fieldset>
+  <?php endif; ?>
 
   <fieldset>
     <legend>الصورة</legend>

@@ -14,6 +14,9 @@
 <body<?= !empty($auto) ? ' data-autoprint="1"' : '' ?>>
 <div class="print-toolbar no-print">
   <a href="<?= e($backUrl ?? '#') ?>" class="pbtn" data-action="back"><i class="bi bi-arrow-right"></i> رجوع</a>
+  <?php if (!empty($waLink)): ?>
+    <a href="<?= e($waLink) ?>" class="pbtn wa" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> إرسال للوكيل عبر واتساب</a>
+  <?php endif; ?>
   <button type="button" class="pbtn primary" data-action="print"><i class="bi bi-printer"></i> طباعة</button>
 </div>
 <?= $content ?>

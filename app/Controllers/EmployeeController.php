@@ -94,7 +94,10 @@ final class EmployeeController extends Controller
             $this->flash('warning', 'لهذا الموظف رواتب مسجلة؛ غيّر حالته إلى «غير نشط» بدلاً من الحذف.');
             $this->back('/employees');
         }
-        DB::delete('employees', $id);
+        DB::transaction(static function () use ($id) {
+            DB::run('DELETE FROM staff_attendance WHERE employee_id = ? AND school_id = ?', [$id, sid()]);
+            DB::delete('employees', $id);
+        });
         Audit::log('delete', 'employee', $id, ['name' => $e['full_name']]);
         $this->flash('success', 'تم حذف الموظف.');
         $this->back('/employees');

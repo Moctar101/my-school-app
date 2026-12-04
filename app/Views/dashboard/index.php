@@ -112,7 +112,7 @@ $greet = $hour < 12 ? 'صباح الخير' : 'مساء الخير';
         <?php foreach ($recentPayments as $p): ?>
           <li>
             <span class="avatar sm"><?= e(initials($p['full_name'])) ?></span>
-            <span class="feed-main"><strong><?= e($p['full_name']) ?></strong><small><?= e($p['class_name']) ?> · <?= e(month_name((int) substr((string) $p['period'], 5, 2))) ?></small></span>
+            <span class="feed-main"><strong><?= e($p['full_name']) ?></strong><small><?= e($p['class_name']) ?> · <?= e($p['fee_type'] === 'monthly' ? month_name((int) substr((string) $p['period'], 5, 2)) : App\Models\Fee::typeLabel($p['fee_type'])) ?></small></span>
             <span class="feed-amount"><?= money($p['amount'], false) ?></span>
           </li>
         <?php endforeach; ?>

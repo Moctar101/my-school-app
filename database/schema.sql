@@ -59,6 +59,7 @@ CREATE TABLE `classes` (
   `school_id` INT NOT NULL,
   `level_code` VARCHAR(4) NULL,
   `series` VARCHAR(4) NULL,
+  `monthly_fee` DECIMAL(10,2) NULL,
   `is_default` TINYINT(1) DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `unique_class_per_year` (`school_id`, `school_year_id`, `name`),
@@ -71,7 +72,7 @@ CREATE TABLE `students` (
   `full_name` VARCHAR(150) NOT NULL,
   `gender` VARCHAR(10) NOT NULL,
   `birth_date` DATE DEFAULT NULL,
-  `national_id` VARCHAR(10) NOT NULL,
+  `national_id` VARCHAR(10) NULL,
   `school_number` BIGINT NOT NULL,
   `class_id` INT NOT NULL,
   `photo` VARCHAR(255) DEFAULT NULL,
@@ -79,6 +80,8 @@ CREATE TABLE `students` (
   `guardian_phone` VARCHAR(15) DEFAULT NULL,
   `registration_date` DATE NULL,
   `status` VARCHAR(10) NOT NULL DEFAULT 'active',
+  `monthly_fee` DECIMAL(10,2) NULL,
+  `fee_note` VARCHAR(100) NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `created_by` INT DEFAULT NULL,
@@ -138,7 +141,7 @@ CREATE TABLE `attendance_students` (
   `note` VARCHAR(255) DEFAULT NULL,
   `recorded_by` INT DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`), KEY `idx_attendance_student` (`student_id`), KEY `idx_att_date` (`school_id`, `date`, `period`)
+  PRIMARY KEY (`id`), KEY `idx_attendance_student` (`student_id`), KEY `idx_att_student_date` (`student_id`, `date`), KEY `idx_att_date` (`school_id`, `date`, `period`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `staff_attendance` (
@@ -159,11 +162,14 @@ CREATE TABLE `payments` (
   `student_id` INT NOT NULL,
   `amount` DECIMAL(10,2) NOT NULL,
   `period` DATE NOT NULL,
+  `fee_type` VARCHAR(20) NOT NULL DEFAULT 'monthly',
   `paid_at` DATE NOT NULL,
+  `method` VARCHAR(20) NULL,
+  `reference` VARCHAR(60) NULL,
   `note` VARCHAR(255) DEFAULT NULL,
   `created_by` INT DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`), UNIQUE KEY `uq_payment_month` (`student_id`, `period`), KEY `idx_payments_school_paid` (`school_id`, `paid_at`)
+  PRIMARY KEY (`id`), KEY `idx_payments_student_period` (`student_id`, `period`), KEY `idx_payments_school_paid` (`school_id`, `paid_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `expenses` (

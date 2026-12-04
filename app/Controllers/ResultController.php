@@ -64,11 +64,12 @@ final class ResultController extends Controller
         $eval = in_array($this->query('eval'), $evals, true) ? $this->query('eval') : end($evals);
         $students = $class ? Student::byClass((int) $class['id']) : [];
         $existing = [];
-        if ($class && $subject) {
+        if ($class && $subject && $students) {
+            $ids = array_map(static fn($st) => (int) $st['id'], $students);
             foreach (DB::all(
-                'SELECT student_id, score, note FROM Results WHERE class_id = ? AND subject_id = ? AND term = ? AND exam_type = ?
+                'SELECT student_id, score, note FROM Results WHERE student_id IN (' . DB::placeholders($ids) . ') AND subject_id = ? AND term = ? AND exam_type = ?
                  AND academic_year_id = ? AND school_id = ?',
-                [(int) $class['id'], $subjectId, $term, $eval, (int) $class['school_year_id'], sid()]
+                [...$ids, $subjectId, $term, $eval, (int) $class['school_year_id'], sid()]
             ) as $r) {
                 $existing[(int) $r['student_id']] = $r;
             }
@@ -176,9 +177,12 @@ final class ResultController extends Controller
         }
         $avgs = array_filter(array_map(static fn($r) => $r['avg'], $termData), static fn($a) => $a !== null);
         $general = $avgs ? round(array_sum($avgs) / count($avgs), 2) : null;
+        // غيابات السنة الدراسية للقسم فقط (كانت تُحسب كل الغيابات منذ التسجيل)
+        $year = \App\Models\SchoolYear::find((int) $class['school_year_id']);
+        [$yFrom, $yTo] = \App\Models\SchoolYear::range($year);
         $absences = (int) DB::value(
-            "SELECT COUNT(*) FROM attendance_students WHERE student_id = ? AND school_id = ? AND status <> 'late'",
-            [$id, sid()]
+            "SELECT COUNT(*) FROM attendance_students WHERE student_id = ? AND school_id = ? AND status <> 'late' AND date BETWEEN ? AND ?",
+            [$id, sid(), $yFrom, $yTo]
         );
         $this->view($current['primary'] ? 'results/transcript' : 'results/bulletin', [
             'pageTitle' => 'كشف درجات ' . $student['full_name'], 'student' => $student, 'class' => $class, 'term' => $term,

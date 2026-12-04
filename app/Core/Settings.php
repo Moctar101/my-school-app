@@ -27,6 +27,9 @@ final class Settings
         'comp_weight'       => '2',    // وزن الامتحان مقابل معدل الفروض في الثانوي
         'director_name'     => '',
         'logo_file'         => '',
+        // رسالة تذكير الأولياء عبر واتساب
+        'wa_reminder'       => 'السلام عليكم {guardian}، نذكّركم بأن رسوم التلميذ(ة) {student} ({class}) لشهر {months} لم تُسدَّد بعد. المبلغ المتبقي: {amount}. شكراً لتعاونكم — {school}',
+        'wa_absence'        => 'السلام عليكم {guardian}، نُعلمكم بغياب التلميذ(ة) {student} ({class}) بتاريخ {date}. نرجو التواصل مع الإدارة — {school}',
     ];
 
     public const PLATFORM_DEFAULTS = [

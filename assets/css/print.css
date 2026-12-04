@@ -76,3 +76,14 @@ body { margin: 0; background: #e9eeeb; color: #111; font-family: "IBM Plex Sans 
 @media print { .sheet.landscape { page: landscape; } }
 @page landscape { size: A4 landscape; }
 .transcript td.num { direction: ltr; unicode-bidi: isolate; }
+
+/* ---------- الإصدار 4 ---------- */
+.pbtn.wa { background: #25d366; border-color: #25d366; color: #fff; }
+.st { display: inline-block; padding: .05rem .5rem; border-radius: 6px; font-size: .8em; font-weight: 600; }
+.st-ok { background: #dff3ea; color: #0f5e4f; }
+.st-warn { background: #fde9d4; color: #9a4d06; }
+.st-bad { background: #fbe1e1; color: #9b1c1c; }
+.st-muted { background: #eef1f0; color: #55625e; }
+.statement-sum { margin: .8rem 0; font-size: 1.05em; }
+.doc-h2 { font-size: 1em; margin: 1.2rem 0 .4rem; }
+@media print { .st { border: 1px solid #999; background: none !important; color: #000 !important; } }

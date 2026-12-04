@@ -29,6 +29,12 @@ if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'
       <a class="btn btn-light" href="<?= e(url('/attendance/notice/' . $s['id'])) ?>" target="_blank" rel="noopener"><i class="bi bi-envelope-paper"></i> إشعار غياب</a>
     <?php endif; ?>
     <?php if (can([1, 3])): ?>
+      <a class="btn btn-light" href="<?= e(url('/students/' . $s['id'] . '/statement')) ?>" target="_blank" rel="noopener"><i class="bi bi-journal-text"></i> كشف الحساب</a>
+    <?php endif; ?>
+    <?php if ($wa = wa_link($s['guardian_phone'], 'السلام عليكم ' . ($s['guardian_name'] ?: '') . '، ')): ?>
+      <a class="btn btn-whatsapp" href="<?= e($wa) ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> مراسلة الوكيل</a>
+    <?php endif; ?>
+    <?php if (can([1, 3])): ?>
       <a class="btn btn-primary" href="<?= e(url('/payments/create', ['student_id' => $s['id']])) ?>"><i class="bi bi-cash-coin"></i> تسجيل دفعة</a>
     <?php endif; ?>
     <?php if (can([1])): ?>
@@ -53,7 +59,7 @@ if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'
     <dl class="facts">
       <div><dt>الجنس</dt><dd><?= e(gender_label($s['gender'])) ?></dd></div>
       <div><dt>تاريخ الميلاد</dt><dd><?= e(date_ar($s['birth_date'])) ?><?= $age ? ' (' . $age . ' سنوات)' : '' ?></dd></div>
-      <div><dt>الرقم الوطني</dt><dd class="num"><?= e($s['national_id']) ?></dd></div>
+      <div><dt>الرقم الوطني</dt><dd class="num"><?= e($s['national_id'] ?: '—') ?></dd></div>
       <div><dt>السنة الدراسية</dt><dd><?= e($s['year_name'] ?? '—') ?></dd></div>
       <div><dt>الوكيل</dt><dd><?= e($s['guardian_name'] ?: '—') ?></dd></div>
       <div><dt>هاتف الوكيل</dt><dd><?php if ($s['guardian_phone']): ?><a class="num" href="tel:<?= e($s['guardian_phone']) ?>"><?= e($s['guardian_phone']) ?></a><?php else: ?>—<?php endif; ?></dd></div>
@@ -63,17 +69,24 @@ if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'
 
   <?php if (isset($paid)): ?>
   <div class="tab-pane fade" id="tab-fees" role="tabpanel">
-    <?php $sum = array_sum(array_map(static fn($p) => (float) $p['amount'], $paid)); ?>
-    <p class="mb-3">دفع <strong><?= count($paid) ?></strong> من <?= count($months) ?> أشهر · المجموع <strong><?= money($sum) ?></strong></p>
+    <?php
+    $due = App\Models\Fee::due($s);
+    $sum = array_sum(array_map(static fn($p) => (float) $p['amount'], $paid));
+    $full = 0;
+    foreach ($months as $m) {
+        if (in_array(App\Models\Fee::status($due, (float) ($paid[$m['period']]['amount'] ?? 0)), ['paid', 'exempt'], true)) { $full++; }
+    } ?>
+    <p class="mb-3">الرسوم الشهرية: <strong><?= $due === null ? 'غير محددة' : ($due > 0 ? money($due) : 'معفى') ?></strong><?= $s['fee_note'] ? ' (' . e($s['fee_note']) . ')' : '' ?>
+      · مكتمل <strong><?= $full ?></strong> من <?= count($months) ?> أشهر · المدفوع <strong><?= money($sum) ?></strong></p>
     <div class="month-grid">
-      <?php foreach ($months as $m): $p = $paid[$m['period']] ?? null; ?>
-        <?php if ($p): ?>
-          <a class="month paid" href="<?= e(url('/payments/receipt', ['ids' => $p['id']])) ?>" target="_blank" rel="noopener" title="عرض الوصل">
-            <span><?= e($m['short']) ?></span><small><?= money($p['amount'], false) ?></small>
+      <?php foreach ($months as $m): $p = $paid[$m['period']] ?? null; $st = App\Models\Fee::status($due, (float) ($p['amount'] ?? 0)); ?>
+        <?php if ($st === 'paid' || $st === 'exempt'): ?>
+          <a class="month paid" href="<?= e($p ? url('/students/' . $s['id'] . '/statement') : '#') ?>" target="_blank" rel="noopener">
+            <span><?= e($m['short']) ?></span><small><?= $st === 'exempt' ? 'معفى' : money($p['amount'], false) ?></small>
           </a>
         <?php else: ?>
           <a class="month due" href="<?= e(url('/payments/create', ['student_id' => $s['id'], 'period' => $m['period']])) ?>">
-            <span><?= e($m['short']) ?></span><small>غير مدفوع</small>
+            <span><?= e($m['short']) ?></span><small><?= $st === 'partial' ? 'جزئي: ' . money($p['amount'], false) : 'غير مدفوع' ?></small>
           </a>
         <?php endif; ?>
       <?php endforeach; ?>

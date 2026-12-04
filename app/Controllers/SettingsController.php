@@ -24,7 +24,7 @@ final class SettingsController extends Controller
             'school_name'       => 'required|string|max:150',
             'school_name_fr'    => 'nullable|string|max:150',
             'school_slogan'     => 'nullable|string|max:150',
-            'school_phone'      => 'nullable|string|max:60',
+            'school_phone'      => 'nullable|string|max:40',
             'school_address'    => 'nullable|string|max:200',
             'dren'              => 'nullable|string|max:100',
             'iden'              => 'nullable|string|max:100',
@@ -38,6 +38,8 @@ final class SettingsController extends Controller
             'primary_pass'      => 'nullable|numeric|min:0|max:20',
             'secondary_pass'    => 'required|numeric|min:0|max:20',
             'comp_weight'       => 'required|numeric|min:0|max:5',
+            'wa_reminder'       => 'nullable|string|max:600',
+            'wa_absence'        => 'nullable|string|max:600',
         ]);
         $stage = (string) ($_POST['stage'] ?? '');
         if (!array_key_exists($stage, \App\Models\Curriculum::STAGES)) {

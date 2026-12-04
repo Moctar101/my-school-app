@@ -42,7 +42,9 @@ $chip = ['absent' => 'chip-bad', 'excused' => '', 'late' => 'chip-muted'];
           <tr>
             <td data-label="التاريخ" class="text-nowrap"><?= e(weekday_ar($r['date'])) ?> <span class="num"><?= e($r['date']) ?></span></td>
             <td data-label="التلميذ"><a href="<?= e(url('/students/' . $r['student_id'])) ?>"><?= e($r['full_name']) ?></a><small class="d-block text-body-secondary"><?= e($r['class_name']) ?></small>
-              <?php if ($r['guardian_phone']): ?><a class="small num" href="tel:<?= e($r['guardian_phone']) ?>"><i class="bi bi-telephone"></i> <?= e($r['guardian_phone']) ?></a><?php endif; ?></td>
+              <?php if ($r['guardian_phone']): ?><a class="small num" href="tel:<?= e($r['guardian_phone']) ?>"><i class="bi bi-telephone"></i> <?= e($r['guardian_phone']) ?></a><?php endif; ?>
+              <?php if ($r['status'] !== 'excused' && ($wa = wa_link($r['guardian_phone'], fill_template((string) setting('wa_absence', ''), ['guardian' => $r['guardian_name'] ?? '', 'student' => $r['full_name'], 'class' => $r['class_name'], 'date' => weekday_ar($r['date']) . ' ' . $r['date'] . ($r['status'] === 'late' ? ' (تأخر)' : ''), 'school' => setting('school_name', '')])))): ?>
+                <a class="small text-success ms-1" href="<?= e($wa) ?>" target="_blank" rel="noopener" title="إشعار الوكيل عبر واتساب"><i class="bi bi-whatsapp"></i> إشعار</a><?php endif; ?></td>
             <td data-label="الفترة"><?= e($r['period']) ?><?= $r['subject_name'] ? ' · ' . e($r['subject_name']) : '' ?></td>
             <td data-label="النوع"><span class="chip <?= e($chip[$r['status']] ?? '') ?>"><?= e($labels[$r['status']] ?? $r['status']) ?></span></td>
             <td data-label="ملاحظة"><?= e($r['note'] ?: '—') ?></td>

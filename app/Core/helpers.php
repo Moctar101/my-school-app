@@ -229,5 +229,44 @@ function sid(): int
     return \App\Core\Tenant::id();
 }
 
+/**
+ * رقم واتساب دولي لرقم موريتاني (8 أرقام تبدأ بـ 2 أو 3 أو 4) => 222XXXXXXXX
+ * يقبل الصيغ: 46000000 / 222 46 00 00 00 / +22246000000 / 0022246000000
+ */
+function wa_phone(?string $phone): ?string
+{
+    $d = preg_replace('/\D+/', '', (string) $phone);
+    if (str_starts_with($d, '00')) {
+        $d = substr($d, 2);
+    }
+    if (preg_match('/^(?:222)?([234]\d{7})$/', $d, $m)) {
+        return '222' . $m[1];
+    }
+    return null;
+}
+
+/** رابط محادثة واتساب برسالة جاهزة (لا يحتاج أي اشتراك أو مفتاح API) */
+function wa_link(?string $phone, string $text): ?string
+{
+    $p = wa_phone($phone);
+    return $p ? 'https://wa.me/' . $p . '?text=' . rawurlencode($text) : null;
+}
+
+/** تعبئة قالب رسالة: {student} {guardian} ... */
+function fill_template(string $tpl, array $vars): string
+{
+    $map = [];
+    foreach ($vars as $k => $v) {
+        $map['{' . $k . '}'] = (string) $v;
+    }
+    return trim(preg_replace('/[ \t]+/u', ' ', strtr($tpl, $map)));
+}
+
+/** اسم شهر الفترة YYYY-MM-01 */
+function period_label(string $period, bool $withYear = true): string
+{
+    return month_name((int) substr($period, 5, 2)) . ($withYear ? ' ' . substr($period, 0, 4) : '');
+}
+
 /** شرط التلميذ النشط (يتسامح مع القيم القديمة غير الموحدة) */
 const ACTIVE_STUDENT = "s.status <> 'inactive'";

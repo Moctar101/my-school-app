@@ -59,10 +59,11 @@ foreach ($years as $y) { if ((int) $y['id'] === $yearId) { $sel = $y; } }
         <tr>
           <td data-label="القسم"><strong><?= e($c['name']) ?></strong>
             <small class="d-block <?= $c['level_code'] ? 'text-body-secondary' : 'text-warning' ?>"><?= $c['level_code'] ? e(App\Models\Curriculum::levelLabel($c['level_code'], $c['series'])) : 'حدد المستوى ليعمل الكشف بالمواد الصحيحة' ?></small></td>
-          <td data-label="التلاميذ"><a href="<?= e(url('/students', ['class_id' => $c['id']])) ?>"><?= (int) $c['students_count'] ?> تلميذ</a></td>
+          <td data-label="التلاميذ"><a href="<?= e(url('/students', ['class_id' => $c['id']])) ?>"><?= (int) $c['students_count'] ?> تلميذ</a>
+            <?php if ($c['monthly_fee'] !== null): ?><small class="d-block text-body-secondary">الرسوم: <?= money($c['monthly_fee']) ?></small><?php endif; ?></td>
           <td class="text-end actions">
             <button class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#classModal"
-                    data-fill="<?= json_attr(['_action' => url('/classes/' . $c['id']), '_title' => 'تعديل القسم', 'name' => $c['name'], 'level_code' => $c['level_code'] ?: App\Models\Curriculum::guessLevel($c['name']), 'series' => $c['series']]) ?>"><i class="bi bi-pencil"></i><span class="d-md-none"> تعديل</span></button>
+                    data-fill="<?= json_attr(['_action' => url('/classes/' . $c['id']), '_title' => 'تعديل القسم', 'name' => $c['name'], 'level_code' => $c['level_code'] ?: App\Models\Curriculum::guessLevel($c['name']), 'series' => $c['series'], 'monthly_fee' => $c['monthly_fee'] === null ? '' : (int) $c['monthly_fee']]) ?>"><i class="bi bi-pencil"></i><span class="d-md-none"> تعديل</span></button>
             <?php if ($isAdmin && (int) $c['students_count'] > 0): ?>
               <button class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#moveModal"
                       data-fill="<?= json_attr(['_action' => url('/classes/' . $c['id'] . '/move'), '_title' => 'نقل تلاميذ ' . $c['name']]) ?>"><i class="bi bi-box-arrow-left"></i><span class="d-md-none"> نقل</span></button>
@@ -88,6 +89,7 @@ foreach ($years as $y) { if ((int) $y['id'] === $yearId) { $sel = $y; } }
       <div class="col-sm-6" data-series-field><label class="form-label">الشعبة / المسلك</label>
         <select class="form-select" name="series" aria-label="الشعبة"><?php foreach (App\Models\Curriculum::SERIES as $k => $v): ?><option value="<?= e($k) ?>"><?= e($v) ?></option><?php endforeach; ?></select></div>
       <div class="col-12"><label class="form-label">اسم القسم</label><input class="form-control" name="name" required maxlength="50" placeholder="مثال: السنة الأولى أ" aria-label="اسم القسم"></div>
+      <?php if ($isAdmin): ?><div class="col-12"><label class="form-label">الرسوم الشهرية للقسم (أوقية)</label><input class="form-control num" type="number" min="0" step="1" name="monthly_fee" placeholder="فارغ = الرسوم العامة في الإعدادات"></div><?php endif; ?>
       <div class="col-12"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-plus-lg"></i> إضافة القسم</button></div>
     </form>
     <p class="small text-body-secondary mt-3 mb-0">عند بداية سنة جديدة: أنشئ السنة مع خيار نسخ الأقسام، ثم استعمل زر «نقل» لترحيل تلاميذ كل قسم إلى قسمهم الجديد.</p>
@@ -106,6 +108,7 @@ foreach ($years as $y) { if ((int) $y['id'] === $yearId) { $sel = $y; } }
         <select class="form-select" name="level_code" required><?php foreach ($levelGroups as $g => $items): ?><optgroup label="<?= e($g) ?>"><?php foreach ($items as $k => $v): ?><option value="<?= e($k) ?>" data-series="<?= e(implode(',', array_keys(App\Models\Curriculum::seriesFor($k)))) ?>"><?= e($v) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></div>
       <div class="col-sm-6" data-series-field><label class="form-label">الشعبة / المسلك</label>
         <select class="form-select" name="series" aria-label="الشعبة"><?php foreach (App\Models\Curriculum::SERIES as $k => $v): ?><option value="<?= e($k) ?>"><?= e($v) ?></option><?php endforeach; ?></select></div>
+      <?php if ($isAdmin): ?><div class="col-12"><label class="form-label">الرسوم الشهرية للقسم (أوقية)</label><input class="form-control num" type="number" min="0" step="1" name="monthly_fee" placeholder="فارغ = الرسوم العامة في الإعدادات"></div><?php endif; ?>
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">إلغاء</button><button class="btn btn-primary">حفظ</button></div>
   </form></div>
@@ -117,7 +120,13 @@ foreach ($years as $y) { if ((int) $y['id'] === $yearId) { $sel = $y; } }
     <?= csrf_field() ?>
     <div class="modal-header"><h2 class="modal-title h6" data-title>نقل التلاميذ</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button></div>
     <div class="modal-body">
-      <p class="small text-body-secondary">سيُنقل كل التلاميذ النشطين في هذا القسم إلى القسم المختار. لا تتأثر دفعاتهم ولا نتائجهم السابقة.</p>
+      <p class="small text-body-secondary">يُنقل التلاميذ النشطون في هذا القسم إلى القسم المختار. لا تتأثر دفعاتهم ولا نتائجهم السابقة.</p>
+      <label class="form-label">من يُنقل؟</label>
+      <select class="form-select mb-2" name="who">
+        <option value="all">كل التلاميذ النشطين</option>
+        <option value="passed">الناجحون فقط (قرار «ينتقل» في النتائج السنوية)</option>
+        <option value="failed">الراسبون فقط (قرار «يعيد»)</option>
+      </select>
       <label class="form-label">القسم الجديد</label>
       <select class="form-select" name="target_class_id" required>
         <option value="">— اختر —</option>

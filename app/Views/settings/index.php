@@ -33,7 +33,7 @@
       <div class="col-md-4"><label class="form-label" for="ysm">شهر بداية الدراسة</label>
         <select class="form-select" id="ysm" name="year_start_month"><?php foreach (month_names() as $n => $m): ?><option value="<?= $n ?>"<?= selected($n, $s['year_start_month']) ?>><?= e($m) ?></option><?php endforeach; ?></select></div>
       <div class="col-md-4"><label class="form-label" for="ymc">عدد الأشهر المدفوعة</label><input class="form-control num" type="number" id="ymc" name="year_months_count" min="1" max="12" value="<?= e($s['year_months_count']) ?>"></div>
-      <div class="col-md-4"><label class="form-label" for="mf">الرسوم الشهرية الافتراضية</label><input class="form-control num" type="number" id="mf" name="monthly_fee" min="0" value="<?= e($s['monthly_fee']) ?>"><div class="form-text">تُملأ تلقائياً في نموذج الدفع.</div></div>
+      <div class="col-md-4"><label class="form-label" for="mf">الرسوم الشهرية الافتراضية</label><input class="form-control num" type="number" id="mf" name="monthly_fee" min="0" value="<?= e($s['monthly_fee']) ?>"><div class="form-text">تُطبَّق على كل التلاميذ ما لم تُحدَّد رسوم للقسم أو للتلميذ (0 = غير محددة).</div></div>
       <div class="col-md-4"><label class="form-label" for="ld">آخر يوم للدفع دون تأخير</label><input class="form-control num" type="number" id="ld" name="late_day" min="1" max="28" value="<?= e($s['late_day']) ?>"></div>
     </div>
   </fieldset>
@@ -49,6 +49,15 @@
       <div class="col-md-4"><label class="form-label" for="sp2">معدل الانتقال في الإعدادي والثانوي (من 20)</label><input class="form-control num" type="number" step="0.25" min="0" max="20" id="sp2" name="secondary_pass" value="<?= e($s['secondary_pass']) ?>"></div>
       <div class="col-md-4"><label class="form-label" for="cw">وزن الامتحان مقابل معدل الفرضين</label><input class="form-control num" type="number" step="0.5" min="0" max="5" id="cw" name="comp_weight" value="<?= e($s['comp_weight']) ?>">
         <div class="form-text">2 تعني: معدل المادة = (معدل الفرضين + الامتحان × 2) ÷ 3</div></div>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>رسائل واتساب للأولياء</legend>
+    <p class="form-text mt-0">تُفتح الرسالة جاهزة في واتساب على هاتفك أو حاسوبك (دون أي اشتراك). المتغيرات المتاحة:
+      <code>{guardian}</code> <code>{student}</code> <code>{class}</code> <code>{months}</code> <code>{amount}</code> <code>{date}</code> <code>{school}</code></p>
+    <div class="row g-3">
+      <div class="col-md-6"><label class="form-label" for="war">تذكير بالرسوم المتأخرة</label><textarea class="form-control" id="war" name="wa_reminder" rows="4" maxlength="600"><?= e($s['wa_reminder']) ?></textarea></div>
+      <div class="col-md-6"><label class="form-label" for="waa">إشعار غياب</label><textarea class="form-control" id="waa" name="wa_absence" rows="4" maxlength="600"><?= e($s['wa_absence']) ?></textarea></div>
     </div>
   </fieldset>
   <div class="form-actions"><button class="btn btn-primary"><i class="bi bi-check2"></i> حفظ الإعدادات</button></div>

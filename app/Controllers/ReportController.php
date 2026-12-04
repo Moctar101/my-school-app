@@ -48,10 +48,14 @@ final class ReportController extends Controller
             [sid(), $from, $to]
         );
 
+        $byType = DB::all('SELECT fee_type AS k, SUM(amount) AS total FROM payments WHERE school_id = ? AND paid_at BETWEEN ? AND ? GROUP BY fee_type ORDER BY total DESC', [sid(), $from, $to]);
+        $byMethod = DB::all("SELECT COALESCE(method, 'cash') AS k, SUM(amount) AS total FROM payments WHERE school_id = ? AND paid_at BETWEEN ? AND ?
+                             GROUP BY COALESCE(method, 'cash') ORDER BY total DESC", [sid(), $from, $to]);
+
         $data = [
             'pageTitle' => 'التقرير المالي', 'from' => $from, 'to' => $to, 'income' => $income, 'expenses' => $expenses,
             'salaries' => $salaries, 'net' => $income - $expenses - $salaries, 'months' => $months,
-            'byClass' => $byClass, 'byCategory' => $byCategory,
+            'byClass' => $byClass, 'byCategory' => $byCategory, 'byType' => $byType, 'byMethod' => $byMethod,
         ];
         $this->view($this->query('print') === '1' ? 'reports/finance_print' : 'reports/finance', $data, $this->query('print') === '1' ? 'print' : 'app');
     }

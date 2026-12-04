@@ -23,12 +23,14 @@ final class Result
         $w = max(0.0, (float) Settings::get('comp_weight', 2));
         $students = Student::byClass((int) $class['id']);
 
+        // الدرجات تُجلب بالتلميذ والسنة (لا بالقسم): تلميذ نُقل من قسم لآخر أثناء السنة يحتفظ بدرجات فصوله السابقة
         $raw = [];
-        foreach (DB::all(
+        $ids = array_map(static fn($st) => (int) $st['id'], $students);
+        foreach ($ids ? DB::all(
             'SELECT student_id, subject_id, exam_type, score FROM Results
-             WHERE class_id = ? AND academic_year_id = ? AND term = ? AND school_id = ?',
-            [(int) $class['id'], (int) $class['school_year_id'], $term, sid()]
-        ) as $r) {
+             WHERE student_id IN (' . DB::placeholders($ids) . ') AND academic_year_id = ? AND term = ? AND school_id = ?',
+            [...$ids, (int) $class['school_year_id'], $term, sid()]
+        ) : [] as $r) {
             $raw[(int) $r['student_id']][(int) $r['subject_id']][$r['exam_type']] = (float) $r['score'];
         }
 
@@ -123,13 +125,22 @@ final class Result
         return ['rows' => $rows, 'pass' => $pass, 'scale' => Curriculum::scale($class['level_code'] ?? null), 'primary' => $primary];
     }
 
-    /** ترتيب تنافسي: المتساوون يأخذون نفس الرتبة */
+    /**
+     * ترتيب تنافسي: المتساوون يأخذون نفس الرتبة.
+     * لا يُرتَّب من نقصته درجات مواد (missing > 0) حتى لا يُقارَن معدل جزئي بمعدل كامل.
+     */
     private static function rank(array &$rows): void
     {
-        $avgs = array_values(array_filter(array_map(static fn($r) => $r['avg'], $rows), static fn($a) => $a !== null));
+        $rankable = static fn($r) => $r['avg'] !== null && (int) ($r['missing'] ?? 0) === 0;
+        $avgs = [];
+        foreach ($rows as $r) {
+            if ($rankable($r)) {
+                $avgs[] = (float) $r['avg'];
+            }
+        }
         rsort($avgs);
         foreach ($rows as &$r) {
-            $r['rank'] = $r['avg'] === null ? null : array_search($r['avg'], $avgs, true) + 1;
+            $r['rank'] = $rankable($r) ? array_search((float) $r['avg'], $avgs, true) + 1 : null;
         }
         unset($r);
     }

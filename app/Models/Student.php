@@ -9,7 +9,7 @@ use App\Core\Paginator;
 final class Student
 {
     public const FIELDS = ['full_name', 'gender', 'birth_date', 'national_id', 'school_number', 'class_id',
-        'guardian_name', 'guardian_phone', 'status'];
+        'guardian_name', 'guardian_phone', 'status', 'monthly_fee', 'fee_note'];
 
     /** بناء شروط البحث */
     private static function where(array $f): array
@@ -50,7 +50,7 @@ final class Student
     public static function search(array $f, ?Paginator $pg = null): array
     {
         [$w, $p] = self::where($f);
-        $sql = "SELECT s.*, c.name AS class_name FROM students s JOIN classes c ON c.id = s.class_id
+        $sql = "SELECT s.*, c.name AS class_name, c.monthly_fee AS class_fee FROM students s JOIN classes c ON c.id = s.class_id
                 WHERE $w ORDER BY c.id, s.full_name";
         if ($pg) {
             $sql .= ' LIMIT ? OFFSET ?';
@@ -63,7 +63,7 @@ final class Student
     public static function find(int $id): ?array
     {
         return DB::one(
-            'SELECT s.*, c.name AS class_name, c.school_year_id, y.name AS year_name
+            'SELECT s.*, c.name AS class_name, c.school_year_id, c.monthly_fee AS class_fee, y.name AS year_name
              FROM students s JOIN classes c ON c.id = s.class_id
              LEFT JOIN school_years y ON y.id = c.school_year_id WHERE s.id = ? AND s.school_id = ?',
             [$id, sid()]
@@ -73,8 +73,9 @@ final class Student
     public static function byClass(int $classId, bool $activeOnly = true): array
     {
         return DB::all(
-            'SELECT s.id, s.full_name, s.school_number, s.gender, s.guardian_name, s.guardian_phone, s.status, s.photo, s.birth_date, s.national_id
-             FROM students s WHERE s.class_id = ? AND s.school_id = ?' . ($activeOnly ? ' AND ' . ACTIVE_STUDENT : '') . ' ORDER BY s.full_name',
+            'SELECT s.id, s.full_name, s.school_number, s.gender, s.guardian_name, s.guardian_phone, s.status, s.photo, s.birth_date, s.national_id,
+                    s.monthly_fee, s.fee_note, c.monthly_fee AS class_fee
+             FROM students s JOIN classes c ON c.id = s.class_id WHERE s.class_id = ? AND s.school_id = ?' . ($activeOnly ? ' AND ' . ACTIVE_STUDENT : '') . ' ORDER BY s.full_name',
             [$classId, sid()]
         );
     }

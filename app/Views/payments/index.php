@@ -1,7 +1,7 @@
 <div class="page-head">
   <div>
     <h1>الرسوم الشهرية</h1>
-    <p>كل خانة شهر: الأخضر مدفوع، والأصفر دُفع متأخراً (بعد يوم <?= (int) $lateDay ?>)، والفارغ لم يُدفع. انقر الخانة للتسجيل أو التعديل.</p>
+    <p>الأخضر مدفوع، والأصفر دُفع متأخراً (بعد يوم <?= (int) $lateDay ?>)، والبرتقالي دفع جزئي، و«معفى» لمن أُعفي من الرسوم. انقر الخانة للتسجيل أو التعديل.</p>
   </div>
   <div class="page-actions">
     <a class="btn btn-outline-secondary" href="<?= e(url('/payments/unpaid', ['class_id' => $class['id'] ?? null])) ?>"><i class="bi bi-hourglass-split"></i><span class="d-none d-sm-inline"> المتأخرون</span></a>
@@ -29,19 +29,28 @@
       </tr>
     </thead>
     <tbody>
-    <?php foreach ($students as $s): $row = $matrix[(int) $s['id']] ?? []; $sum = 0; ?>
+    <?php foreach ($students as $s): $row = $matrix[(int) $s['id']] ?? []; $sum = 0; $due = App\Models\Fee::due($s); ?>
       <tr data-filter-text="<?= e($s['full_name'] . ' ' . $s['school_number']) ?>">
-        <td class="sticky-col"><a href="<?= e(url('/students/' . $s['id'])) ?>"><?= e($s['full_name']) ?></a></td>
+        <td class="sticky-col"><a href="<?= e(url('/students/' . $s['id'] . '/statement')) ?>" title="كشف الحساب"><?= e($s['full_name']) ?></a>
+          <?php if ($s['monthly_fee'] !== null): ?><small class="d-block text-body-secondary"><?= (float) $s['monthly_fee'] > 0 ? 'رسوم خاصة: ' . money($s['monthly_fee'], false) : 'معفى' ?><?= $s['fee_note'] ? ' · ' . e($s['fee_note']) : '' ?></small><?php endif; ?></td>
         <?php foreach ($months as $m):
           $p = $row[$m['period']] ?? null;
+          $paid = (float) ($p['amount'] ?? 0);
+          $st = App\Models\Fee::status($due, $paid);
+          $late = false;
           if ($p) {
-              $sum += (float) $p['amount'];
+              $sum += $paid;
               $late = substr((string) $p['paid_at'], 0, 7) > substr($m['period'], 0, 7)
                   || (substr((string) $p['paid_at'], 0, 7) === substr($m['period'], 0, 7) && (int) substr((string) $p['paid_at'], 8, 2) > $lateDay);
-          } ?>
+          }
+          $editUrl = $p ? ($p['count'] > 1 ? url('/students/' . $s['id'] . '/statement') : url('/payments/' . $p['id'] . '/edit')) : null; ?>
           <td class="text-center">
-            <?php if ($p): ?>
-              <a class="fee paid<?= $late ? ' late' : '' ?>" href="<?= e(url('/payments/' . $p['id'] . '/edit')) ?>" title="دُفع <?= e($p['paid_at']) ?>"><?= money($p['amount'], false) ?></a>
+            <?php if ($st === 'exempt'): ?>
+              <span class="fee exempt">معفى</span>
+            <?php elseif ($st === 'paid'): ?>
+              <a class="fee paid<?= $late ? ' late' : '' ?>" href="<?= e($editUrl) ?>" title="دُفع <?= e($p['paid_at']) ?>"><?= money($paid, false) ?></a>
+            <?php elseif ($st === 'partial'): ?>
+              <a class="fee partial" href="<?= e(url('/payments/create', ['student_id' => $s['id'], 'period' => $m['period']])) ?>" title="دُفع <?= e(money($paid)) ?> من <?= e(money($due)) ?> — انقر لإكمال الدفع"><?= money($paid, false) ?></a>
             <?php else: ?>
               <a class="fee due<?= $m['period'] <= $currentPeriod ? ' overdue' : '' ?>" href="<?= e(url('/payments/create', ['student_id' => $s['id'], 'period' => $m['period']])) ?>" aria-label="تسجيل <?= e($m['label']) ?> لـ <?= e($s['full_name']) ?>">+</a>
             <?php endif; ?>
