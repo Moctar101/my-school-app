@@ -1,0 +1,166 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\DB;
+use App\Core\Settings;
+
+final class Result
+{
+    public const TERMS = ['الأول', 'الثاني', 'الثالث'];
+
+    /**
+     * كشف قسم كامل لفصل: لكل تلميذ تفاصيل كل مادة والمعدل والرتبة.
+     * الأساسي: المادة = درجة واحدة من الدرجة القصوى؛ المعدل = المجموع ÷ مجموع القصوى × السلّم
+     * الثانوي: المادة = (معدل الفرضين + الامتحان × الوزن) ÷ (1 + الوزن)؛ المعدل = Σ(مادة × ضارب) ÷ Σ ضوارب
+     */
+    public static function classSheet(array $class, string $term): array
+    {
+        $plan = Curriculum::planForClass($class);
+        $primary = Curriculum::isPrimary($class['level_code'] ?? null);
+        $scale = Curriculum::scale($class['level_code'] ?? null);
+        $w = max(0.0, (float) Settings::get('comp_weight', 2));
+        $students = Student::byClass((int) $class['id']);
+
+        $raw = [];
+        foreach (DB::all(
+            'SELECT student_id, subject_id, exam_type, score FROM Results
+             WHERE class_id = ? AND academic_year_id = ? AND term = ? AND school_id = ?',
+            [(int) $class['id'], (int) $class['school_year_id'], $term, sid()]
+        ) as $r) {
+            $raw[(int) $r['student_id']][(int) $r['subject_id']][$r['exam_type']] = (float) $r['score'];
+        }
+
+        $sumMax = 0.0;
+        $sumCoef = 0.0;
+        foreach ($plan as $s) {
+            $sumMax += (float) $s['max_score'];
+            $sumCoef += (float) $s['coefficient'];
+        }
+
+        $rows = [];
+        foreach ($students as $st) {
+            $sid = (int) $st['id'];
+            $detail = [];
+            $total = 0.0;
+            $wSum = 0.0;
+            $cSum = 0.0;
+            $missing = 0;
+            foreach ($plan as $s) {
+                $subId = (int) $s['id'];
+                $e = $raw[$sid][$subId] ?? [];
+                if ($primary) {
+                    $score = $e['امتحان'] ?? ($e['اختبار'] ?? null);
+                    $detail[$subId] = ['score' => $score, 'avg' => $score];
+                    if ($score === null) {
+                        $missing++;
+                    } else {
+                        $total += $score;
+                    }
+                    continue;
+                }
+                $devs = array_values(array_filter([$e['فرض1'] ?? null, $e['فرض2'] ?? null], static fn($v) => $v !== null));
+                $dev = $devs ? array_sum($devs) / count($devs) : null;
+                $comp = $e['امتحان'] ?? null;
+                if ($dev !== null && $comp !== null) {
+                    $avg = ($dev + $comp * $w) / (1 + $w);
+                } else {
+                    $avg = $comp ?? $dev;
+                }
+                $detail[$subId] = ['f1' => $e['فرض1'] ?? null, 'f2' => $e['فرض2'] ?? null, 'dev' => $dev, 'comp' => $comp,
+                    'avg' => $avg === null ? null : round($avg, 2)];
+                if ($avg === null) {
+                    $missing++;
+                } else {
+                    $coef = (float) $s['coefficient'];
+                    $wSum += $avg * $coef;
+                    $cSum += $coef;
+                    $total += $avg * $coef;
+                }
+            }
+            if ($primary) {
+                // لا حساب عام لدرجات ناقصة (حتى لا يُقارَن بمن اكتملت درجاته)
+                $avg = ($sumMax > 0 && $missing === 0 && $plan) ? round($total / $sumMax * $scale, 2) : null;
+            } else {
+                $avg = $cSum > 0 ? round($wSum / $cSum, 2) : null;
+            }
+            $rows[] = ['student' => $st, 'detail' => $detail, 'total' => round($total, 2), 'missing' => $missing, 'avg' => $avg];
+        }
+        self::rank($rows);
+        return ['plan' => $plan, 'rows' => $rows, 'primary' => $primary, 'scale' => $scale, 'sumMax' => $sumMax,
+            'sumCoef' => $sumCoef, 'weight' => $w, 'pass' => Curriculum::passMark($class['level_code'] ?? null)];
+    }
+
+    /** النتائج السنوية: معدل كل فصل + المعدل السنوي + الرتبة + القرار */
+    public static function annual(array $class): array
+    {
+        $terms = [];
+        foreach (self::TERMS as $t) {
+            $terms[$t] = self::classSheet($class, $t);
+        }
+        $pass = Curriculum::passMark($class['level_code'] ?? null);
+        $primary = Curriculum::isPrimary($class['level_code'] ?? null);
+        $rows = [];
+        foreach (Student::byClass((int) $class['id']) as $st) {
+            $sid = (int) $st['id'];
+            $avgs = [];
+            foreach ($terms as $t => $sheet) {
+                foreach ($sheet['rows'] as $r) {
+                    if ((int) $r['student']['id'] === $sid) {
+                        $avgs[$t] = $r['avg'];
+                    }
+                }
+            }
+            $vals = array_filter($avgs, static fn($a) => $a !== null);
+            // الأساسي: لا معدل سنوي إلا باكتمال الفصول الثلاثة
+            $complete = !$primary || count($vals) === count(self::TERMS);
+            $annual = ($vals && $complete) ? round(array_sum($vals) / count($vals), 2) : null;
+            $rows[] = ['student' => $st, 'terms' => $avgs, 'avg' => $annual,
+                'decision' => $annual === null ? null : ($annual >= $pass ? 'ينتقل' : 'يعيد')];
+        }
+        self::rank($rows);
+        return ['rows' => $rows, 'pass' => $pass, 'scale' => Curriculum::scale($class['level_code'] ?? null), 'primary' => $primary];
+    }
+
+    /** ترتيب تنافسي: المتساوون يأخذون نفس الرتبة */
+    private static function rank(array &$rows): void
+    {
+        $avgs = array_values(array_filter(array_map(static fn($r) => $r['avg'], $rows), static fn($a) => $a !== null));
+        rsort($avgs);
+        foreach ($rows as &$r) {
+            $r['rank'] = $r['avg'] === null ? null : array_search($r['avg'], $avgs, true) + 1;
+        }
+        unset($r);
+    }
+
+    /**
+     * التقدير. الأساسي بنسبة المجموع: ممتاز ≥90%، جيد جداً ≥80%، جيد ≥70%، مقبول ≥50%، وإلا ضعيف.
+     * الإعدادي والثانوي بالمعدل من 20.
+     */
+    public static function appreciation(?float $avg, float $scale, bool $primary = false): string
+    {
+        if ($avg === null || $scale <= 0) {
+            return '';
+        }
+        if ($primary) {
+            $p = $avg / $scale * 100;
+            return match (true) {
+                $p >= 90 => 'ممتاز',
+                $p >= 80 => 'جيد جداً',
+                $p >= 70 => 'جيد',
+                $p >= 50 => 'مقبول',
+                default => 'ضعيف',
+            };
+        }
+        $p = $avg / $scale * 20;
+        return match (true) {
+            $p >= 16 => 'ممتاز',
+            $p >= 14 => 'جيد جداً',
+            $p >= 12 => 'جيد',
+            $p >= 10 => 'مقبول',
+            $p >= 8 => 'ضعيف',
+            default => 'ضعيف جداً',
+        };
+    }
+}

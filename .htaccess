@@ -1,0 +1,57 @@
+# =====================================================================
+#  حماية الخادم — كل الطلبات تمر عبر index.php، ولا يُقدَّم مباشرة إلا مجلد assets
+# =====================================================================
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # (اختياري) إجبار HTTPS على مستوى الخادم — أزل علامة # بعد تفعيل SSL
+  # RewriteCond %{HTTPS} !=on
+  # RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # منع الملفات المخفية (.git, .env, .htaccess ...)
+  RewriteRule (^|/)\. - [F,L]
+
+  # منع الوصول المباشر إلى مجلدات الكود والبيانات
+  RewriteRule ^(app|storage|database|docs|tests|vendor)(/|$) - [F,L]
+
+  # منع تنفيذ أي ملف PHP داخل assets
+  RewriteRule ^assets/.*\.(php\d?|phtml|phar)$ - [F,L]
+
+  # الملفات الثابتة الموجودة داخل assets تُقدَّم كما هي
+  RewriteCond %{REQUEST_FILENAME} -f
+  RewriteRule ^assets/ - [L]
+
+  # الواجهة الأمامية
+  RewriteRule ^index\.php$ - [L]
+  RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+# طبقة ثانية: رفض أنواع الملفات الحساسة حتى لو تغيّرت قواعد إعادة الكتابة
+<FilesMatch "\.(sql|log|md|ini|bak|old|orig|sh|zip|tar|gz|env|lock|dist|sample|inc|phps|swp)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "same-origin"
+  Header unset X-Powered-By
+  <FilesMatch "\.(css|js|woff2?|png|jpe?g|svg|ico)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_php.c>
+  php_flag display_errors Off
+  php_flag expose_php Off
+</IfModule>

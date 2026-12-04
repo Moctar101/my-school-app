@@ -1,24 +1,25 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# إعدادات الخادم الحقيقية (كلمات سر قاعدة البيانات ومفتاح الإعداد) — لا تُرفع أبداً
+/app/config/config.php
 
-node_modules
-dist
-dist-ssr
-*.local
+# ملفات التشغيل: السجلات، الكاش، الصور المرفوعة، النسخ الاحتياطية
+/storage/logs/*
+!/storage/logs/index.php
+!/storage/logs/.gitkeep
+/storage/cache/*
+!/storage/cache/index.php
+!/storage/cache/.gitkeep
+/storage/uploads/**/*
+!/storage/uploads/**/
+!/storage/uploads/**/index.php
+!/storage/uploads/**/.gitkeep
+/storage/backups/
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# بيئة الاختبار المحلية
+/tests/tmp/
+
+# المحررات وأنظمة التشغيل
+.vscode/
+.idea/
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+Thumbs.db
+*.swp

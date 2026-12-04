@@ -1,0 +1,110 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+/**
+ * رفع الصور بأمان:
+ *  - فحص الحجم والنوع الحقيقي للملف (وليس الامتداد فقط)
+ *  - إعادة ترميز الصورة عبر GD (يزيل أي شيفرة مخبأة داخل الملف وبيانات EXIF)
+ *  - اسم عشوائي، وتخزين خارج المجلد العام (storage/uploads) وتقديمها عبر متحكم يتحقق من الصلاحية
+ */
+final class Upload
+{
+    public const MAX_BYTES = 4 * 1024 * 1024;
+
+    /** @return array{0:?string,1:?string} [اسم الملف, رسالة الخطأ] */
+    public static function image(array $file, string $subdir, int $maxSide = 600, string $format = 'jpg'): array
+    {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return [null, null];
+        }
+        if (($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
+            return [null, 'فشل رفع الصورة. حاول مرة أخرى.'];
+        }
+        if (($file['size'] ?? 0) > self::MAX_BYTES) {
+            return [null, 'حجم الصورة أكبر من 4 ميغابايت.'];
+        }
+        $tmp = (string) ($file['tmp_name'] ?? '');
+        if (!is_uploaded_file($tmp) && PHP_SAPI !== 'cli') {
+            return [null, 'ملف غير صالح.'];
+        }
+        if (!function_exists('imagecreatetruecolor')) {
+            return [null, 'مكتبة GD غير متوفرة على الخادم.'];
+        }
+        $info = @getimagesize($tmp);
+        $allowed = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP];
+        if (!$info || !in_array($info[2], $allowed, true)) {
+            return [null, 'الصيغ المسموحة: JPG أو PNG أو WEBP.'];
+        }
+        [$w, $h] = $info;
+        if ($w < 16 || $h < 16 || $w > 8000 || $h > 8000) {
+            return [null, 'أبعاد الصورة غير مناسبة.'];
+        }
+        $src = match ($info[2]) {
+            IMAGETYPE_JPEG => @imagecreatefromjpeg($tmp),
+            IMAGETYPE_PNG  => @imagecreatefrompng($tmp),
+            IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($tmp) : false,
+            default        => false,
+        };
+        if (!$src) {
+            return [null, 'تعذرت قراءة الصورة.'];
+        }
+        $scale = min(1, $maxSide / max($w, $h));
+        $nw = max(1, (int) round($w * $scale));
+        $nh = max(1, (int) round($h * $scale));
+        $dst = imagecreatetruecolor($nw, $nh);
+        if ($format === 'png') {
+            imagealphablending($dst, false);
+            imagesavealpha($dst, true);
+            imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
+        } else {
+            imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+        }
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+
+        $dir = BASE_PATH . '/storage/uploads/' . trim($subdir, '/');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        $name = bin2hex(random_bytes(16)) . '.' . $format;
+        $ok = $format === 'png' ? imagepng($dst, $dir . '/' . $name, 6) : imagejpeg($dst, $dir . '/' . $name, 85);
+        imagedestroy($src);
+        imagedestroy($dst);
+        if (!$ok) {
+            return [null, 'تعذر حفظ الصورة.'];
+        }
+        return [$name, null];
+    }
+
+    /** مسار آمن لملف مرفوع (يمنع ../) */
+    public static function path(string $subdir, ?string $name): ?string
+    {
+        // يقبل الأسماء الجديدة (32 رمزاً) والقديمة من النسخة السابقة (uniqid = 13 رمزاً)
+        if (!$name || !preg_match('/^(?:[a-f0-9]{32}\.(?:jpg|png)|[a-f0-9]{13}\.(?:jpg|jpeg|png))$/', $name)) {
+            return null;
+        }
+        $p = BASE_PATH . '/storage/uploads/' . trim($subdir, '/') . '/' . $name;
+        return is_file($p) ? $p : null;
+    }
+
+    public static function remove(string $subdir, ?string $name): void
+    {
+        $p = self::path($subdir, $name);
+        if ($p) {
+            @unlink($p);
+        }
+    }
+
+    public static function serve(string $path): void
+    {
+        $type = str_ends_with($path, '.png') ? 'image/png' : 'image/jpeg';
+        header('Content-Type: ' . $type);
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, max-age=3600');
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: default-src 'none'");
+        readfile($path);
+        exit;
+    }
+}
