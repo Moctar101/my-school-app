@@ -13,10 +13,13 @@ final class School
      * ترتيب الإدراج عند الاسترجاع هو العكس.
      */
     public const DATA_TABLES = [
-        'grade_log', 'results', 'attendance_students', 'payments', 'teacher_assignments', 'enrollments', 'students',
+        'tt_entries', 'tt_hours', 'tt_unavailable', 'tt_periods', 'grade_log', 'results', 'attendance_students', 'payments', 'teacher_assignments', 'enrollments', 'students',
         'subject_plans', 'staff_attendance', 'salaries', 'expenses', 'expense_categories', 'users', 'employees',
         'classes', 'subjects', 'school_years', 'settings',
     ];
+
+    /** جداول أُضيفت بعد الإطلاق: النسخ الاحتياطية الأقدم لا تحتويها فتُسترجع فارغة */
+    public const LATER_TABLES = ['tt_entries', 'tt_hours', 'tt_unavailable', 'tt_periods'];
 
     /** تصنيفات المصاريف الجاهزة لكل مدرسة جديدة */
     public const EXPENSE_CATEGORIES = ['expcat.0', 'expcat.1', 'expcat.2', 'expcat.3', 'expcat.4', 'expcat.5', 'expcat.6'];

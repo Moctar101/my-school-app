@@ -160,12 +160,27 @@ $router->get('/backup/download', [C\BackupController::class, 'download'], ADMIN)
 
 // الأساتذة: الإسناد وقفل النقاط (المدير)
 $router->get('/teachers', [C\AssignmentController::class, 'index'], ADMIN);
+
+// جدول الحصص
+$router->get('/timetable', [C\TimetableController::class, 'index'], STAFF);
+$router->post('/timetable/save', [C\TimetableController::class, 'save'], STAFF);
+$router->get('/timetable/setup', [C\TimetableController::class, 'setup'], STAFF);
+$router->post('/timetable/setup', [C\TimetableController::class, 'saveSetup'], STAFF);
+$router->get('/timetable/hours', [C\TimetableController::class, 'hours'], STAFF);
+$router->post('/timetable/hours', [C\TimetableController::class, 'saveHours'], STAFF);
+$router->get('/timetable/availability', [C\TimetableController::class, 'availability'], STAFF);
+$router->post('/timetable/availability', [C\TimetableController::class, 'saveAvailability'], STAFF);
+$router->get('/timetable/generate', [C\TimetableController::class, 'generate'], STAFF);
+$router->post('/timetable/generate', [C\TimetableController::class, 'saveGenerated'], STAFF);
+$router->get('/timetable/print', [C\TimetableController::class, 'print'], STAFF);
+
 $router->post('/teachers/assign', [C\AssignmentController::class, 'save'], ADMIN);
 $router->post('/teachers/locks', [C\AssignmentController::class, 'locks'], ADMIN);
 $router->post('/teachers/assignments/{id}/unlock', [C\AssignmentController::class, 'unlock'], ADMIN);
 
 // مساحة الأستاذ
 $router->get('/teacher', [C\TeacherController::class, 'home'], TEACHER);
+$router->get('/teacher/timetable', [C\TimetableController::class, 'mine'], TEACHER);
 $router->get('/teacher/attendance', [C\TeacherController::class, 'attendance'], TEACHER);
 $router->post('/teacher/attendance', [C\TeacherController::class, 'saveAttendance'], TEACHER);
 $router->get('/teacher/grades', [C\TeacherController::class, 'grades'], TEACHER);

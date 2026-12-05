@@ -35,7 +35,7 @@ const slug = p => (p.replace(/^\//, '').replace(/[^a-z0-9]+/gi, '-').replace(/-+
       const p = ctxs[tag];
       const resp = await p.goto(B + path);
       const role = tag.replace(/^(demo|platform)-/, '');
-      await p.screenshot({ path: `${OUT}/2-${lang}-${role}-${slug(path)}-${w}.jpg`, type: 'jpeg', quality: 50, fullPage: w > 800 });
+      await p.screenshot({ path: `${OUT}/${process.env.PREFIX || "2"}-${lang}-${role}-${slug(path)}-${w}.jpg`, type: 'jpeg', quality: 50, fullPage: w > 800 });
       const dir = await p.evaluate(() => document.documentElement.dir);
       if (resp.status() !== 200 || dir !== (lang === 'ar' ? 'rtl' : 'ltr')) errors.push(`${w} ${tag} ${path}: ${resp.status()} dir=${dir}`);
     }

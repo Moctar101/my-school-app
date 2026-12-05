@@ -39,6 +39,7 @@ final class Settings
         // لغة كشوف الدرجات لكل مرحلة: ar | fr | bi (ثنائي)
         'transcript_lang_primary'   => 'bi',
         'transcript_lang_secondary' => 'ar',
+        'tt_days'           => '1,2,3,4,5',   // أيام الدراسة في جدول الحصص (1 = الاثنين … 7 = الأحد)
         // رسالة تذكير الأولياء عبر واتساب
         'wa_reminder'       => '@tpl.wa_reminder',   // «@مفتاح» = نص افتراضي مترجم بلغة الواجهة
         'wa_absence'        => '@tpl.wa_absence',

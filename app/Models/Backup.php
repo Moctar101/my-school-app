@@ -184,7 +184,7 @@ final class Backup
             }
         }
         foreach (School::DATA_TABLES as $t) {
-            if (!array_key_exists($t, $data['tables'])) {
+            if (!array_key_exists($t, $data['tables']) && !in_array($t, School::LATER_TABLES, true)) {
                 $problems[] = __('bk.missing_table', ['t' => $t]);
             }
         }
@@ -215,7 +215,7 @@ final class Backup
         DB::transaction(static function () use ($data, $targetId, $userIds, $userRefs, &$inserted) {
             School::wipe($targetId);
             foreach (array_reverse(School::DATA_TABLES) as $t) {
-                $rows = $data['tables'][$t];
+                $rows = $data['tables'][$t] ?? [];   // جدول أحدث من النسخة ⇒ فارغ
                 $cols = self::columns($t);
                 $inserted[$t] = 0;
                 if (!$rows) {

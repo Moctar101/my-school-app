@@ -26,6 +26,7 @@ if ((int) (user()['role_id'] ?? 0) === 4) {
             ['/teacher', 'bi-house-door', __('mon_espace'), [4]],
             ['/teacher/attendance', 'bi-calendar2-check', __('absences_de_la_seance'), [4]],
             ['/teacher/grades', 'bi-pencil-square', __('notes'), [4]],
+            ['/teacher/timetable', 'bi-calendar-week', __('tt.my'), [4]],
             ['/profile', 'bi-person-gear', __('mon_compte'), [4]],
         ]],
     ];
@@ -38,6 +39,7 @@ return [
         ['/students', 'bi-people', __('eleves'), [1, 2, 3]],
         ['/classes', 'bi-grid-3x3-gap', __('classes_et_annees'), $staff],
         ['/subjects', 'bi-journal-bookmark', __('matieres_et_coefficients'), $staff],
+        ['/timetable', 'bi-calendar-week', __('tt.title'), $staff],
     ]],
     ['group' => __('absences'), 'items' => [
         ['/attendance/roll', 'bi-calendar2-check', __('saisie_des_absences_des_eleves'), $staff],

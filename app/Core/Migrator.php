@@ -18,7 +18,7 @@ final class Migrator
 {
     /** بنية المرحلة 2-أ (schema.sql) */
     public const BASELINE = 10;
-    public const VERSION = 13;
+    public const VERSION = 14;
 
     public static function ensure(): void
     {
@@ -50,6 +50,7 @@ final class Migrator
             self::v11();
             self::v12();
             self::v13();
+            self::v14();
             @file_put_contents($marker, (string) self::VERSION, LOCK_EX);
         } finally {
             if ($lock) {
@@ -80,6 +81,15 @@ final class Migrator
         }
     }
 
+    private static function v14(): void
+    {
+        foreach (self::TIMETABLE_DDL as $table => $ddl) {
+            if (!self::hasTable($table)) {
+                DB::run($ddl);
+            }
+        }
+    }
+
     /** 2-ب (3): أسماء المواد بالفرنسية للكشوف: تُملأ الفارغة من القالب، وتُحدَّث الأسماء الافتراضية القديمة */
     private static function v13(): void
     {
@@ -92,6 +102,52 @@ final class Migrator
                 array_merge([$fr], $names, [$old[$key] ?? $fr]));
         }
     }
+
+    /** 2-ب (4): جداول جدول الحصص (نفس نص database/schema.sql) */
+    public const TIMETABLE_DDL = [
+        'tt_periods' => "CREATE TABLE `tt_periods` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `school_id` INT NOT NULL,
+  `num` TINYINT NOT NULL,                    -- رقم الحصة في اليوم (1..8) = رمز الغياب s1..s8
+  `start_time` TIME NOT NULL,
+  `end_time` TIME NOT NULL,
+  PRIMARY KEY (`id`), UNIQUE KEY `uq_ttp_num` (`school_id`, `num`),
+  CONSTRAINT `fk_ttp_school` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        'tt_unavailable' => "CREATE TABLE `tt_unavailable` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `school_id` INT NOT NULL,
+  `employee_id` INT NOT NULL,
+  `day` TINYINT NOT NULL,                    -- 1 = الاثنين … 7 = الأحد (ISO)
+  `num` TINYINT NOT NULL,
+  PRIMARY KEY (`id`), UNIQUE KEY `uq_ttu_slot` (`employee_id`, `day`, `num`), KEY `idx_ttu_school` (`school_id`),
+  CONSTRAINT `fk_ttu_employee` FOREIGN KEY (`school_id`, `employee_id`) REFERENCES `employees` (`school_id`, `id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        'tt_hours' => "CREATE TABLE `tt_hours` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `school_id` INT NOT NULL,
+  `class_id` INT NOT NULL,
+  `subject_id` INT NOT NULL,
+  `hours` TINYINT NOT NULL,                  -- حصص في الأسبوع (0 = لا تُبرمج)
+  PRIMARY KEY (`id`), UNIQUE KEY `uq_tth_class_subject` (`class_id`, `subject_id`), KEY `idx_tth_school` (`school_id`),
+  CONSTRAINT `fk_tth_class` FOREIGN KEY (`school_id`, `class_id`) REFERENCES `classes` (`school_id`, `id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tth_subject` FOREIGN KEY (`school_id`, `subject_id`) REFERENCES `subjects` (`school_id`, `id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        'tt_entries' => "CREATE TABLE `tt_entries` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `school_id` INT NOT NULL,
+  `class_id` INT NOT NULL,
+  `day` TINYINT NOT NULL,
+  `num` TINYINT NOT NULL,
+  `subject_id` INT NOT NULL,
+  `employee_id` INT NULL,                    -- الأستاذ وقت التوزيع (من الإسناد)
+  `pinned` TINYINT(1) NOT NULL DEFAULT 0,    -- مثبتة: لا يغيّرها المولّد
+  PRIMARY KEY (`id`), UNIQUE KEY `uq_tte_class_slot` (`class_id`, `day`, `num`), KEY `idx_tte_teacher` (`school_id`, `employee_id`, `day`, `num`),
+  CONSTRAINT `fk_tte_class` FOREIGN KEY (`school_id`, `class_id`) REFERENCES `classes` (`school_id`, `id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tte_subject` FOREIGN KEY (`school_id`, `subject_id`) REFERENCES `subjects` (`school_id`, `id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_tte_employee` FOREIGN KEY (`school_id`, `employee_id`) REFERENCES `employees` (`school_id`, `id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ];
 
     public const REMEMBER_DDL = "CREATE TABLE `remember_tokens` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

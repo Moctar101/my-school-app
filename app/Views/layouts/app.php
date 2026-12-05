@@ -151,5 +151,7 @@ $mobile = $ownerMode ? [['/platform', 'bi-speedometer2', __('tableau_de_bord')],
 <script src="<?= e(asset('vendor/bootstrap/bootstrap.bundle.min.js')) ?>"></script>
 <script type="application/json" id="i18n"><?= App\Core\Lang::jsJson() ?></script>
 <script src="<?= e(asset('js/app.js')) ?>"></script>
+<?php foreach ($scripts ?? [] as $js): ?><script src="<?= e(asset($js)) ?>"></script>
+<?php endforeach; ?>
 </body>
 </html>

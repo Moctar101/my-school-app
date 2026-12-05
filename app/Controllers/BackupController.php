@@ -23,6 +23,7 @@ final class BackupController extends Controller
         'salaries' => 'table.salaries', 'employees' => 'table.employees', 'users' => 'table.users', 'teacher_assignments' => 'table.teacher_assignments',
         'subject_plans' => 'table.subject_plans', 'staff_attendance' => 'table.staff_attendance', 'grade_log' => 'table.grade_log',
         'expense_categories' => 'table.expense_categories', 'school_years' => 'table.school_years', 'settings' => 'table.settings',
+        'tt_entries' => 'table.tt_entries', 'tt_hours' => 'table.tt_hours', 'tt_unavailable' => 'table.tt_unavailable', 'tt_periods' => 'table.tt_periods',
     ];
 
     /** @return array<string,string> مترجمة بلغة الواجهة */

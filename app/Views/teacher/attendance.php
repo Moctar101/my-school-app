@@ -20,6 +20,7 @@
 <?php if (!$class): ?>
   <?php App\Core\View::partial('empty', ['icon' => 'bi-easel', 'title' => __('aucune_affectation_pour_l_instant'), 'text' => __('le_directeur_vous_affecte_vos_classes_2')]) ?>
 <?php else: ?>
+<?php if (!empty($ttNow)): ?><p class="small text-success mb-2" data-tt-now><i class="bi bi-calendar-week"></i> <?= e(__('tt.from_timetable', ['n' => $ttNow['num'], 'start' => $ttNow['start'], 'end' => $ttNow['end']])) ?></p><?php endif; ?>
 
 <?php if ($absentees): ?>
 <section class="panel absentees mb-3">

@@ -122,13 +122,28 @@ final class TeacherController extends Controller
     {
         $me = $this->me();
         $mine = Teacher::assignments((int) $me['id']);
-        [$assign, $class, $subject] = $this->pick($mine, $_GET);
+        $src = $_GET;
+        // بلا اختيار صريح: الحصة الجارية (أو آخر حصة بدأت اليوم) من جدول الحصص
+        $now = null;
+        if (empty($src['a']) && empty($src['class_id']) && empty($src['period'])
+            && ($this->queryDate('date') ?? today()) === today()
+            && ($now = \App\Models\Timetable::currentFor((int) $me['id']))) {
+            $src['class_id'] = $now['class_id'];
+            $src['subject_id'] = $now['subject_id'];
+        }
+        [$assign, $class, $subject] = $this->pick($mine, $src);
         $date = $this->queryDate('date') ?? today();
         if ($date > today()) {
             $date = today();
         }
         $periods = $class ? self::periods($class) : [];
         $period = in_array($this->query('period'), $periods, true) ? $this->query('period') : ($periods[0] ?? '');
+        if ($now && $class && (int) $class['id'] === $now['class_id']) {
+            $guess = Curriculum::isPrimary($class['level_code']) ? ($now['start'] < '12:00' ? 'am' : 'pm') : 's' . $now['num'];
+            $period = in_array($guess, $periods, true) ? $guess : $period;
+        } else {
+            $now = null;
+        }
         $students = [];
         $existing = [];
         $absentees = [];
@@ -158,7 +173,7 @@ final class TeacherController extends Controller
         $this->view('teacher/attendance', [
             'pageTitle' => __('absences_de_la_seance'), 'mine' => $mine, 'class' => $class, 'subject' => $subject, 'students' => $students,
             'existing' => $existing, 'absentees' => $absentees, 'date' => $date, 'period' => $period, 'periods' => $periods,
-            'saved' => $class && $existing !== [],
+            'saved' => $class && $existing !== [], 'ttNow' => $now,
         ]);
     }
 
