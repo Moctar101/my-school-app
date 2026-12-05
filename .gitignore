@@ -23,3 +23,6 @@
 .DS_Store
 Thumbs.db
 *.swp
+
+# الحزم المضغوطة للرفع اليدوي
+/dist/
