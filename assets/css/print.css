@@ -2,6 +2,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #e9eeeb; color: #111; font-family: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif; font-size: 13px; line-height: 1.5; }
 .num { font-variant-numeric: tabular-nums; }
+/* شارة «ناقص»: تُطبع بإطار واضح حتى بالأبيض والأسود */
+.incomplete { display: inline-block; border: 1px solid #000; border-radius: 3px; padding: 0 4px; font-size: .85em; font-weight: 700; white-space: nowrap; }
 .text-start { text-align: start !important; }
 .print-toolbar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: .5rem; padding: .6rem; background: #0f5e4f; }
 .term-switch { display: flex; justify-content: center; gap: .4rem; padding: .6rem; flex-wrap: wrap; }

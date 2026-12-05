@@ -250,6 +250,10 @@ a.kpi:hover { text-decoration: none; border-color: var(--green); }
 .chip-good { background: var(--green-soft); border-color: transparent; color: var(--green-strong); }
 .chip-muted { color: var(--muted); }
 .chip-bad { background: var(--red-soft); border-color: transparent; color: var(--red); }
+/* تلميذ تنقصه درجات: لا رتبة ولا إحصاء */
+.chip-warn { background: var(--gold-soft); border-color: transparent; color: #7a5410; }
+:root[data-theme="dark"] .chip-warn { color: var(--gold); }
+.chip-xs { padding: .05rem .45rem; font-size: .72rem; }
 .chip-btn { cursor: pointer; }
 .chip-btn:hover { border-color: var(--green); }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }

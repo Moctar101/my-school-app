@@ -90,7 +90,10 @@ final class Result
             } else {
                 $avg = $cSum > 0 ? round($wSum / $cSum, 2) : null;
             }
-            $rows[] = ['student' => $st, 'detail' => $detail, 'total' => round($total, 2), 'missing' => $missing, 'avg' => $avg];
+            // incomplete: له درجات لكن تنقصه مادة أو أكثر ⇒ «ناقص»: لا رتبة، ولا إحصاءات، ولا يدخل في المعدل السنوي.
+            // من لا درجة له في الفصل أصلاً ليس «ناقصاً» بل فصله فارغ (يظهر —).
+            $rows[] = ['student' => $st, 'detail' => $detail, 'total' => round($total, 2), 'missing' => $missing, 'avg' => $avg,
+                'incomplete' => $missing > 0 && $missing < count($plan)];
         }
         self::rank($rows);
         return ['plan' => $plan, 'rows' => $rows, 'primary' => $primary, 'scale' => $scale, 'sumMax' => $sumMax,
@@ -111,15 +114,17 @@ final class Result
         foreach (Student::byClass((int) $class['id']) as $st) {
             $sid = (int) $st['id'];
             $avgs = [];
+            $partial = [];
             foreach ($terms as $t => $sheet) {
                 foreach ($sheet['rows'] as $r) {
                     if ((int) $r['student']['id'] === $sid) {
                         $avgs[$t] = $r['avg'];
+                        $partial[$t] = $r['incomplete'];
                     }
                 }
             }
-            $annual = self::annualAverage($avgs);
-            $rows[] = ['student' => $st, 'terms' => $avgs, 'avg' => $annual, 'complete' => $annual !== null,
+            $annual = self::annualAverage(self::completeOnly($avgs, $partial));
+            $rows[] = ['student' => $st, 'terms' => $avgs, 'partial' => $partial, 'avg' => $annual, 'complete' => $annual !== null,
                 'decision' => self::decision($annual, $pass)];
         }
         self::rank($rows);
@@ -142,6 +147,32 @@ final class Result
         return round(array_sum($vals) / count($vals), 2);
     }
 
+    /** معدلات الفصول مع إسقاط الفصول الناقصة (تنقصها مادة): لا تُحتسب في المعدل السنوي */
+    public static function completeOnly(array $termAvgs, array $partial): array
+    {
+        foreach ($partial as $t => $isPartial) {
+            if ($isPartial) {
+                $termAvgs[$t] = null;
+            }
+        }
+        return $termAvgs;
+    }
+
+    /** إحصاءات القسم من المكتملين فقط: [معدلات المكتملين، عدد الناقصين] */
+    public static function completeAverages(array $rows): array
+    {
+        $avgs = [];
+        $incomplete = 0;
+        foreach ($rows as $r) {
+            if (!empty($r['incomplete'])) {
+                $incomplete++;
+            } elseif ($r['avg'] !== null) {
+                $avgs[] = (float) $r['avg'];
+            }
+        }
+        return [$avgs, $incomplete];
+    }
+
     /** ينتقل / يعيد، أو null إن لم يكتمل المعدل السنوي */
     public static function decision(?float $annual, float $pass): ?string
     {
@@ -154,7 +185,7 @@ final class Result
      */
     private static function rank(array &$rows): void
     {
-        $rankable = static fn($r) => $r['avg'] !== null && (int) ($r['missing'] ?? 0) === 0;
+        $rankable = static fn($r) => $r['avg'] !== null && (int) ($r['missing'] ?? 0) === 0 && empty($r['incomplete']);
         $avgs = [];
         foreach ($rows as $r) {
             if ($rankable($r)) {

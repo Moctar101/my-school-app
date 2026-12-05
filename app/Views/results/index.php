@@ -30,9 +30,14 @@ $fmt = static fn($v) => $v === null ? '—' : num($v, $v == (int) $v ? 0 : 2);
 <?php else:
   $rows = $sheet['rows'];
   usort($rows, static fn($a, $b) => ($a['rank'] ?? 9999) <=> ($b['rank'] ?? 9999));
-  $avgs = array_filter(array_column($rows, 'avg'), static fn($a) => $a !== null);
+  [$avgs, $incompleteN] = App\Models\Result::completeAverages($rows);
   $pass = $sheet['pass'];
+  $nPlan = count($sheet['plan']);
 ?>
+<?php if ($incompleteN > 0): ?>
+  <div class="alert alert-warning" role="status"><i class="bi bi-exclamation-triangle"></i>
+    <?= (int) $incompleteN ?> تلميذ «ناقص» (تنقصه درجة مادة أو أكثر): بلا رتبة، ولا يدخل في إحصاءات القسم ولا في المعدل السنوي حتى تكتمل درجاته.</div>
+<?php endif; ?>
 <div class="kpis kpis-sm">
   <div class="kpi"><span class="kpi-label">معدل القسم</span><span class="kpi-value"><?= $avgs ? num(array_sum($avgs) / count($avgs), 2) : '—' ?></span></div>
   <div class="kpi kpi-good"><span class="kpi-label">فوق معدل النجاح (<?= num($pass, 1) ?>)</span><span class="kpi-value"><?= count(array_filter($avgs, static fn($a) => $a >= $pass)) ?> / <?= count($avgs) ?></span></div>
@@ -55,7 +60,7 @@ $fmt = static fn($v) => $v === null ? '—' : num($v, $v == (int) $v ? 0 : 2);
       <tr class="<?= $r['avg'] !== null && $r['avg'] < $pass ? 'row-weak' : '' ?>">
         <td class="num fw-bold"><?= $r['rank'] ?? '—' ?></td>
         <td class="sticky-col"><?= e($r['student']['full_name']) ?>
-          <?php if ($r['missing'] > 0 && $r['missing'] < count($sheet['plan'])): ?><small class="text-warning d-block">ناقص <?= count($sheet['plan']) - $r['missing'] ?>/<?= count($sheet['plan']) ?></small><?php endif; ?></td>
+          <?php if ($r['incomplete']): ?><span class="chip chip-warn chip-xs d-table mt-1">ناقص <?= $nPlan - $r['missing'] ?>/<?= $nPlan ?></span><?php endif; ?></td>
         <?php foreach ($sheet['plan'] as $s): $d = $r['detail'][(int) $s['id']] ?? ['avg' => null];
           $lim = $sheet['primary'] ? (float) $s['max_score'] / 2 : 10; ?>
           <td class="num<?= $d['avg'] !== null && $d['avg'] < $lim ? ' text-danger' : '' ?>"
@@ -63,12 +68,13 @@ $fmt = static fn($v) => $v === null ? '—' : num($v, $v == (int) $v ? 0 : 2);
             <?= $d['avg'] === null ? '<span class="text-body-tertiary">—</span>' : $fmt($d['avg']) ?></td>
         <?php endforeach; ?>
         <?php if ($sheet['primary']): ?><td class="num"><?= $r['avg'] === null ? '—' : $fmt($r['total']) ?></td><?php endif; ?>
-        <td class="num fw-bold"><?= $r['avg'] === null ? '—' : num($r['avg'], 2) ?></td>
+        <td class="num fw-bold"><?php if ($r['incomplete']): ?><span class="chip chip-warn chip-xs">ناقص</span><?php if ($r['avg'] !== null): ?><small class="d-block text-body-secondary fw-normal" title="معدل جزئي للمواد المدخلة فقط"><?= num($r['avg'], 2) ?>*</small><?php endif; ?><?php else: ?><?= $r['avg'] === null ? '—' : num($r['avg'], 2) ?><?php endif; ?></td>
         <td><a class="btn btn-sm btn-light" href="<?= e(url('/results/transcript/' . $r['student']['id'], ['term' => $term])) ?>" target="_blank" rel="noopener" title="كشف التلميذ"><i class="bi bi-file-earmark-text"></i></a></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table>
 </div>
+<?php if ($incompleteN > 0 && !$sheet['primary']): ?><p class="small text-body-secondary mt-2">* معدل جزئي للمواد المدخلة فقط، للاطلاع لا للترتيب.</p><?php endif; ?>
 <?php if (!$sheet['primary']): ?><p class="small text-body-secondary mt-2">مرّر المؤشر على أي درجة لرؤية الفرضين والامتحان.</p><?php endif; ?>
 <?php endif; ?>

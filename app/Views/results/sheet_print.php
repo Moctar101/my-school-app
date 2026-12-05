@@ -20,11 +20,12 @@ $fmt = static fn($v) => $v === null ? '' : num($v, $v == (int) $v ? 0 : 2);
         <td class="text-start"><?= e($r['student']['full_name']) ?></td>
         <?php foreach ($sheet['plan'] as $s): ?><td><?= $fmt($r['detail'][(int) $s['id']]['avg'] ?? null) ?></td><?php endforeach; ?>
         <?php if ($sheet['primary']): ?><td><?= $r['avg'] === null ? '—' : $fmt($r['total']) ?></td><?php endif; ?>
-        <td><b><?= $r['avg'] === null ? ($r['missing'] > 0 && $r['missing'] < count($sheet['plan']) ? 'ناقص' : '—') : num($r['avg'], 2) ?></b></td>
-        <td><?= e(App\Models\Result::appreciation($r['avg'], $sheet['scale'], $sheet['primary'])) ?></td>
+        <td><?php if ($r['incomplete']): ?><span class="incomplete">ناقص</span><?php else: ?><b><?= $r['avg'] === null ? '—' : num($r['avg'], 2) ?></b><?php endif; ?></td>
+        <td><?= $r['incomplete'] ? '' : e(App\Models\Result::appreciation($r['avg'], $sheet['scale'], $sheet['primary'])) ?></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table>
+  <?php if (array_filter($rows, static fn($r) => $r['incomplete'])): ?><p class="small-text">«ناقص»: تنقصه درجة مادة أو أكثر؛ بلا رتبة ولا معدل حتى تكتمل درجاته.</p><?php endif; ?>
   <div class="signs"><div>المعلم / الأستاذ الرئيسي</div><div>المدير</div></div>
 </div>

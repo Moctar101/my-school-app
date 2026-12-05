@@ -49,12 +49,12 @@ $scale = $sheet['scale'];
         <td>الرتبة</td><td class="num"><?= $mine && $mine['rank'] ? $mine['rank'] . ' / ' . $mine['count'] : '—' ?></td><td dir="ltr">Rang</td></tr>
       <?php foreach (Result::TERMS as $i => $t): $td = $termData[$t] ?? null; ?>
       <tr<?= $t === $term ? ' class="tr-current"' : '' ?>>
-        <td>معدل الفصل <?= $i + 1 ?></td><td class="num"><?= $td && $td['avg'] !== null ? num($td['avg'], 2) : '' ?> / <?= num($scale) ?></td><td dir="ltr">M. <?= e($termFr[$t]) ?></td>
+        <td>معدل الفصل <?= $i + 1 ?></td><td class="num"><?= $td && $td['incomplete'] ? '<span class="incomplete">ناقص</span>' : ($td && $td['avg'] !== null ? num($td['avg'], 2) : '') . ' / ' . num($scale) ?></td><td dir="ltr">M. <?= e($termFr[$t]) ?></td>
         <?php if ($i === 0): ?><td rowspan="3">المعدل العام</td><td rowspan="3" class="num big"><?= $general !== null ? num($general, 2) : '' ?> / <?= num($scale) ?></td><td rowspan="3" dir="ltr">Moyenne générale</td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
       <tr><td colspan="3">الغيابات: <?= (int) $absences ?></td><td colspan="3"><?php if ($showAnnual): ?>القرار: <b><?= e($decision ?? Result::PENDING) ?></b><?php endif; ?></td></tr>
-      <tr><td colspan="6" class="tr-notes">الملاحظات / Observations: <?= e(Result::appreciation($mine['avg'] ?? null, $scale, true)) ?></td></tr>
+      <tr><td colspan="6" class="tr-notes">الملاحظات / Observations: <?php if ($mine && $mine['incomplete']): ?><b>ناقص / Incomplet</b>: <?= (int) $mine['missing'] ?> مادة بلا درجة.<?php else: ?><?= e(Result::appreciation($mine['avg'] ?? null, $scale, true)) ?><?php endif; ?></td></tr>
     </table>
 
     <table class="tr-signs"><tr>

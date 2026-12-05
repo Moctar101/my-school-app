@@ -168,7 +168,7 @@ final class ResultController extends Controller
             $sheet = Result::classSheet($class, $t);
             foreach ($sheet['rows'] as $row) {
                 if ((int) $row['student']['id'] === $id) {
-                    $termData[$t] = $row + ['count' => count(array_filter($sheet['rows'], static fn($r) => $r['avg'] !== null))];
+                    $termData[$t] = $row + ['count' => count(array_filter($sheet['rows'], static fn($r) => $r['avg'] !== null && !$r['incomplete']))];
                 }
             }
             if ($t === $term) {
@@ -176,7 +176,10 @@ final class ResultController extends Controller
             }
         }
         // نفس قاعدة النتائج السنوية: لا معدل عام ولا قرار قبل اكتمال الفصول الثلاثة
-        $general = Result::annualAverage(array_map(static fn($r) => $r['avg'], $termData));
+        $general = Result::annualAverage(Result::completeOnly(
+            array_map(static fn($r) => $r['avg'], $termData),
+            array_map(static fn($r) => $r['incomplete'], $termData)
+        ));
         // غيابات السنة الدراسية للقسم فقط (كانت تُحسب كل الغيابات منذ التسجيل)
         $year = \App\Models\SchoolYear::find((int) $class['school_year_id']);
         [$yFrom, $yTo] = \App\Models\SchoolYear::range($year);
