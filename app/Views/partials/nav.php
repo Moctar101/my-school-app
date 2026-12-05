@@ -64,5 +64,6 @@ return [
         ['/settings', 'bi-gear', 'الإعدادات', [1]],
         ['/subscription', 'bi-credit-card', 'الاشتراك', [1]],
         ['/audit', 'bi-activity', 'سجل النشاط', [1]],
+        ['/backup', 'bi-cloud-download', 'النسخة الاحتياطية', [1]],
     ]],
 ];

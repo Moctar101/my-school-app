@@ -115,6 +115,16 @@ $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) 
   </section>
 </div>
 
+<section class="panel mt-3">
+  <h2 class="h6 fw-bold"><i class="bi bi-arrow-counterclockwise"></i> استرجاع نسخة احتياطية</h2>
+  <p class="small text-muted">ارفع ملف النسخة (zip أو json.gz) الذي نزّله مدير هذه المدرسة. ستظهر معاينة قبل أي تغيير، والاسترجاع لا يقبل إلا نسخة هذه المدرسة ولا يمس غيرها.</p>
+  <form method="post" action="<?= e(url('/platform/schools/' . $s['id'] . '/backup')) ?>" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap">
+    <?= csrf_field() ?>
+    <input class="form-control w-auto" type="file" name="file" accept=".zip,.gz,.json,application/zip,application/gzip" required>
+    <button class="btn btn-outline-primary"><i class="bi bi-eye"></i> معاينة</button>
+  </form>
+</section>
+
 <?php if ((int) array_values($stats)[0] === 0): ?>
 <section class="panel danger-zone mt-3">
   <h2 class="h6 fw-bold text-danger">حذف المدرسة نهائياً</h2>

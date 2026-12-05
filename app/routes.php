@@ -151,6 +151,8 @@ $router->post('/users/{id}/delete', [C\UserController::class, 'destroy'], ADMIN)
 $router->get('/settings', [C\SettingsController::class, 'index'], ADMIN);
 $router->post('/settings', [C\SettingsController::class, 'update'], ADMIN);
 $router->get('/audit', [C\AuditController::class, 'index'], ADMIN);
+$router->get('/backup', [C\BackupController::class, 'index'], ADMIN);
+$router->get('/backup/download', [C\BackupController::class, 'download'], ADMIN);
 
 // الأساتذة: الإسناد وقفل النقاط (المدير)
 $router->get('/teachers', [C\AssignmentController::class, 'index'], ADMIN);
@@ -177,6 +179,9 @@ $router->post('/platform/schools/{id}/subscription', [C\PlatformController::clas
 $router->post('/platform/schools/{id}/enter', [C\PlatformController::class, 'impersonate'], OWNER);
 $router->post('/platform/schools/{id}/delete', [C\PlatformController::class, 'deleteSchool'], OWNER);
 $router->post('/platform/demo', [C\PlatformController::class, 'createDemo'], OWNER);
+$router->post('/platform/schools/{id}/backup', [C\BackupController::class, 'upload'], OWNER);
+$router->get('/platform/schools/{id}/restore', [C\BackupController::class, 'preview'], OWNER);
+$router->post('/platform/schools/{id}/restore', [C\BackupController::class, 'confirm'], OWNER);
 $router->post('/platform/schools/{id}/demo-reset', [C\PlatformController::class, 'resetDemo'], OWNER);
 $router->post('/platform/subscriptions/{id}/delete', [C\PlatformController::class, 'deleteSubscription'], OWNER);
 $router->post('/platform/leave', [C\PlatformController::class, 'leave'], OWNER);

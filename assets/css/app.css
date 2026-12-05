@@ -546,3 +546,5 @@ progress { height: .7rem; accent-color: var(--green, #1a6b50); }
 .cat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
 .cat-list li { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; }
 .cat-list form { display: inline; }
+.backup-counts li { display: flex; justify-content: space-between; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.row-changed td { background: var(--gold-soft); }

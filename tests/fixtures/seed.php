@@ -16,7 +16,8 @@ if (!$b) {
     throw new RuntimeException('شغّل tests/reset.sh أولاً (ينشئ المدرسة falah).');
 }
 $q("UPDATE schools SET name = 'مدرسة الفلاح الحرة', stage = 'both', city = 'نواذيبو', trial_ends = DATE_ADD(CURDATE(), INTERVAL 20 DAY) WHERE id = ?", [$b]);
-foreach (['subject_plans', 'classes', 'subjects', 'school_years'] as $t) {
+foreach (['grade_log', 'results', 'attendance_students', 'payments', 'teacher_assignments', 'enrollments', 'students',
+          'subject_plans', 'classes', 'subjects', 'school_years'] as $t) {
     $q("DELETE FROM $t WHERE school_id = ?", [$b]);
 }
 $q("INSERT INTO school_years (name, start_year, school_id) SELECT name, start_year, ? FROM school_years WHERE school_id = 1

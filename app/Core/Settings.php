@@ -59,6 +59,12 @@ final class Settings
     /** @var array<int,array> */
     private static array $cache = [];
 
+    /** تفريغ ذاكرة الإعدادات (بعد استرجاع نسخة احتياطية مثلاً) */
+    public static function flush(): void
+    {
+        self::$cache = [];
+    }
+
     public static function all(?int $schoolId = null): array
     {
         $sid = $schoolId ?? Tenant::id();
