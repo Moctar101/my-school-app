@@ -22,35 +22,35 @@ final class Upload
             return [null, null];
         }
         if (($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
-            return [null, 'فشل رفع الصورة. حاول مرة أخرى.'];
+            return [null, __('echec_du_televersement_de_la_photo')];
         }
         if (($file['size'] ?? 0) > self::MAX_BYTES) {
-            return [null, 'حجم الصورة أكبر من 4 ميغابايت.'];
+            return [null, __('la_photo_depasse_4_mo')];
         }
         $tmp = (string) ($file['tmp_name'] ?? '');
         if (!is_uploaded_file($tmp) && PHP_SAPI !== 'cli') {
-            return [null, 'ملف غير صالح.'];
+            return [null, __('fichier_invalide')];
         }
         if (!function_exists('imagecreatetruecolor')) {
-            return [null, 'مكتبة GD غير متوفرة على الخادم.'];
+            return [null, __('la_bibliotheque_gd_n_est_pas')];
         }
         $info = @getimagesize($tmp);
         $allowed = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP];
         if (!$info || !in_array($info[2], $allowed, true)) {
-            return [null, 'الصيغ المسموحة: JPG أو PNG أو WEBP.'];
+            return [null, __('formats_autorises_jpg_png_ou_webp')];
         }
         [$w, $h] = $info;
         if ($w < 16 || $h < 16) {
-            return [null, 'أبعاد الصورة صغيرة جداً.'];
+            return [null, __('dimensions_de_l_image_trop_petites')];
         }
         if ($w > self::MAX_SIDE || $h > self::MAX_SIDE) {
-            return [null, 'أبعاد الصورة كبيرة جداً (' . $w . '×' . $h . '). الحد الأقصى ' . self::MAX_SIDE . '×' . self::MAX_SIDE
-                . ' بكسل: صغّرها أو التقطها بدقة أقل.'];
+            return [null, __('dimensions_de_l_image_trop_grandes') . $w . '×' . $h . __('maximum') . self::MAX_SIDE . '×' . self::MAX_SIDE
+                . __('pixels_reduisez_la_ou_prenez_la')];
         }
         // فحص الذاكرة قبل فك الصورة: فكّها يحتاج عرض × ارتفاع × 4 بايت تقريباً، وتجاوز memory_limit
         // يُسقط الطلب بخطأ قاتل لا يمكن التقاطه (500)
         if (!self::fitsInMemory($w, $h)) {
-            return [null, 'الصورة كبيرة على ذاكرة الخادم (' . $w . '×' . $h . '). صغّرها إلى 2000 بكسل تقريباً ثم أعد المحاولة.'];
+            return [null, __('image_trop_lourde_pour_la_memoire') . $w . '×' . $h . __('reduisez_la_a_environ_2000_pixels')];
         }
         $src = match ($info[2]) {
             IMAGETYPE_JPEG => @imagecreatefromjpeg($tmp),
@@ -59,7 +59,7 @@ final class Upload
             default        => false,
         };
         if (!$src) {
-            return [null, 'تعذرت قراءة الصورة.'];
+            return [null, __('lecture_de_l_image_impossible')];
         }
         $scale = min(1, $maxSide / max($w, $h));
         $nw = max(1, (int) round($w * $scale));
@@ -83,7 +83,7 @@ final class Upload
         imagedestroy($src);
         imagedestroy($dst);
         if (!$ok) {
-            return [null, 'تعذر حفظ الصورة.'];
+            return [null, __('enregistrement_de_l_image_impossible')];
         }
         return [$name, null];
     }

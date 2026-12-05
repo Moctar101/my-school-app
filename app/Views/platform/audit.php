@@ -1,29 +1,29 @@
 <?php use App\Core\Audit; ?>
-<div class="page-head"><div><h1>سجل النشاط العام</h1><p>كل العمليات في كل المدارس، بما فيها دخولك للدعم الفني.</p></div></div>
+<div class="page-head"><div><h1><?= e(__('journal_d_activite_global')) ?></h1><p><?= e(__('toutes_les_operations_dans_tous_les')) ?></p></div></div>
 <form class="filters" method="get" action="<?= e(url('/platform/audit')) ?>">
-  <select name="school_id" class="form-select" data-autosubmit aria-label="المدرسة">
-    <option value="">كل المدارس</option>
+  <select name="school_id" class="form-select" data-autosubmit aria-label="<?= e(__('etablissement')) ?>">
+    <option value=""><?= e(__('tous_les_etablissements')) ?></option>
     <?php foreach ($schools as $s): ?><option value="<?= (int) $s['id'] ?>"<?= selected($s['id'], $schoolId) ?>><?= e($s['name']) ?></option><?php endforeach; ?>
   </select>
-  <select name="action" class="form-select" data-autosubmit aria-label="العملية">
-    <option value="">كل العمليات</option>
-    <?php foreach (Audit::LABELS as $k => $v): ?><option value="<?= e($k) ?>"<?= selected($k, $action) ?>><?= e($v) ?></option><?php endforeach; ?>
+  <select name="action" class="form-select" data-autosubmit aria-label="<?= e(__('operation')) ?>">
+    <option value=""><?= e(__('toutes_les_operations')) ?></option>
+    <?php foreach (Audit::labels() as $k => $v): ?><option value="<?= e($k) ?>"<?= selected($k, $action) ?>><?= e($v) ?></option><?php endforeach; ?>
   </select>
 </form>
 <?php if (!$rows): ?>
-  <?php App\Core\View::partial('empty', ['icon' => 'bi-activity', 'title' => 'لا نشاط']) ?>
+  <?php App\Core\View::partial('empty', ['icon' => 'bi-activity', 'title' => __('aucune_activite')]) ?>
 <?php else: ?>
 <div class="panel p-0">
   <table class="table table-sm align-middle mb-0 table-cards">
-    <thead><tr><th>الوقت</th><th>المدرسة</th><th>المستخدم</th><th>العملية</th><th>تفاصيل</th><th>العنوان</th></tr></thead>
+    <thead><tr><th><?= e(__('heure')) ?></th><th><?= e(__('etablissement')) ?></th><th><?= e(__('utilisateur')) ?></th><th><?= e(__('operation')) ?></th><th><?= e(__('details')) ?></th><th><?= e(__('adresse')) ?></th></tr></thead>
     <tbody><?php foreach ($rows as $r): $details = $r['details'] ? json_decode((string) $r['details'], true) : null; ?>
       <tr>
-        <td data-label="الوقت" class="num text-nowrap"><?= e($r['created_at']) ?></td>
-        <td data-label="المدرسة"><?= e($r['school_name'] ?? 'المنصة') ?></td>
-        <td data-label="المستخدم"><?= e($r['full_name'] ?? '—') ?></td>
-        <td data-label="العملية"><span class="chip <?= in_array($r['action'], ['login_failed', 'login_blocked', 'forbidden', 'delete', 'impersonate'], true) ? 'chip-bad' : '' ?>"><?= e(Audit::LABELS[$r['action']] ?? $r['action']) ?></span> <?= e(Audit::ENTITIES[$r['entity']] ?? $r['entity']) ?></td>
-        <td data-label="تفاصيل" class="small"><?php if (is_array($details)): foreach ($details as $k => $v): ?><span class="kvp"><?= e($k) ?>: <?= e(is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE)) ?></span><?php endforeach; endif; ?></td>
-        <td data-label="العنوان" class="num small" dir="ltr"><?= e($r['ip']) ?></td>
+        <td data-label="<?= e(__('heure')) ?>" class="num text-nowrap"><?= e($r['created_at']) ?></td>
+        <td data-label="<?= e(__('etablissement')) ?>"><?= e($r['school_name'] ?? __('plateforme')) ?></td>
+        <td data-label="<?= e(__('utilisateur')) ?>"><?= e($r['full_name'] ?? '—') ?></td>
+        <td data-label="<?= e(__('operation')) ?>"><span class="chip <?= in_array($r['action'], ['login_failed', 'login_blocked', 'forbidden', 'delete', 'impersonate'], true) ? 'chip-bad' : '' ?>"><?= e(Audit::labels()[$r['action']] ?? $r['action']) ?></span> <?= e(Audit::entities()[$r['entity']] ?? $r['entity']) ?></td>
+        <td data-label="<?= e(__('details')) ?>" class="small"><?php if (is_array($details)): foreach ($details as $k => $v): ?><span class="kvp"><?= e($k) ?>: <?= e(is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE)) ?></span><?php endforeach; endif; ?></td>
+        <td data-label="<?= e(__('adresse')) ?>" class="num small" dir="ltr"><?= e($r['ip']) ?></td>
       </tr>
     <?php endforeach; ?></tbody>
   </table>

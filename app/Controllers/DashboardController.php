@@ -21,7 +21,7 @@ final class DashboardController extends Controller
         $year = SchoolYear::current();
         $yearId = (int) ($year['id'] ?? 0);
         $today = today();
-        $data = ['pageTitle' => 'الرئيسية', 'year' => $year, 'today' => $today];
+        $data = ['pageTitle' => __('accueil'), 'year' => $year, 'today' => $today];
         // بنية المدرسة: الأساتذة والأقسام والمواد المدرَّسة هذه السنة
         $data['counts'] = [
             'teachers' => (int) DB::value("SELECT COUNT(*) FROM employees WHERE school_id = ? AND role = 'teacher' AND archived_at IS NULL", [sid()]),
@@ -69,7 +69,7 @@ final class DashboardController extends Controller
             $inc = $this->monthly('SELECT paid_at AS d, amount FROM payments WHERE school_id = ? AND paid_at BETWEEN ? AND ?', $from, $to);
             $exp = $this->monthly('SELECT date AS d, amount FROM expenses WHERE school_id = ? AND date BETWEEN ? AND ?', $from, $to);
             $sal = $this->monthly('SELECT date AS d, amount FROM salaries WHERE school_id = ? AND date BETWEEN ? AND ?', $from, $to);
-            $chart = ['labels' => [], 'series' => [['name' => 'المداخيل', 'values' => []], ['name' => 'المصاريف والرواتب', 'values' => []]]];
+            $chart = ['labels' => [], 'series' => [['name' => __('recettes'), 'values' => []], ['name' => __('depenses_et_salaires'), 'values' => []]]];
             foreach (SchoolYear::months($year) as $m) {
                 $k = substr($m['period'], 0, 7);
                 $chart['labels'][] = $m['short'];

@@ -50,25 +50,25 @@ final class Spreadsheet
     {
         $size = (int) @filesize($path);
         if ($size <= 0) {
-            throw new \RuntimeException('الملف فارغ.');
+            throw new \RuntimeException(__('le_fichier_est_vide'));
         }
         if ($size > self::MAX_BYTES) {
-            throw new \RuntimeException('حجم الملف أكبر من 3 ميغابايت. قسّمه إلى ملفين.');
+            throw new \RuntimeException(__('le_fichier_depasse_3_mo_divisez'));
         }
         $head = (string) file_get_contents($path, false, null, 0, 4);
         $isZip = str_starts_with($head, "PK\x03\x04");
         $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
         if ($isZip || $ext === 'xlsx') {
             if (!$isZip) {
-                throw new \RuntimeException('الملف ليس Excel صالحاً (xlsx).');
+                throw new \RuntimeException(__('ce_n_est_pas_un_fichier'));
             }
             if (!self::xlsxAvailable()) {
-                throw new \RuntimeException('ملفات Excel غير مدعومة على هذا الخادم. احفظ الملف بصيغة CSV ثم ارفعه.');
+                throw new \RuntimeException(__('les_fichiers_excel_ne_sont_pas'));
             }
             return [self::readXlsx($path), ['format' => 'xlsx', 'encoding' => 'UTF-8']];
         }
         if ($ext === 'xls' || str_starts_with($head, "\xD0\xCF\x11\xE0")) {
-            throw new \RuntimeException('صيغة Excel القديمة (xls) غير مدعومة: احفظ الملف بصيغة xlsx أو CSV.');
+            throw new \RuntimeException(__('l_ancien_format_excel_xls_n'));
         }
         [$text, $enc] = self::toUtf8((string) file_get_contents($path));
         return [self::parseCsv($text), ['format' => 'csv', 'encoding' => $enc]];
@@ -112,7 +112,7 @@ final class Spreadsheet
         $rows = [];
         while (($r = fgetcsv($fh, 0, $d, '"', '')) !== false) {
             if (count($rows) > self::MAX_ROWS + 1) {
-                throw new \RuntimeException('الملف يحتوي أكثر من ' . self::MAX_ROWS . ' سطر. قسّمه إلى عدة ملفات.');
+                throw new \RuntimeException(__('le_fichier_contient_plus_de') . self::MAX_ROWS . __('lignes_divisez_le_en_plusieurs_fichiers'));
             }
             $rows[] = array_map(static fn($v) => trim((string) $v), $r);
         }
@@ -125,7 +125,7 @@ final class Spreadsheet
     {
         $zip = new \ZipArchive();
         if ($zip->open($path) !== true) {
-            throw new \RuntimeException('تعذّر فتح ملف Excel. احفظه من جديد أو بصيغة CSV.');
+            throw new \RuntimeException(__('impossible_d_ouvrir_le_fichier_excel'));
         }
         try {
             $get = static function (string $name) use ($zip): ?string {
@@ -134,7 +134,7 @@ final class Spreadsheet
                     return null;
                 }
                 if ($st['size'] > self::MAX_XML) {
-                    throw new \RuntimeException('ملف Excel كبير جداً بعد فك ضغطه.');
+                    throw new \RuntimeException(__('fichier_excel_trop_volumineux_une_fois'));
                 }
                 $s = $zip->getFromName($name);
                 return $s === false ? null : $s;
@@ -168,12 +168,12 @@ final class Spreadsheet
             }
             $sheet = $xml($get($sheetPath));
             if (!$sheet) {
-                throw new \RuntimeException('ملف Excel لا يحتوي ورقة مقروءة.');
+                throw new \RuntimeException(__('le_fichier_excel_ne_contient_aucune'));
             }
             $rows = [];
             foreach ($sheet->sheetData->row as $row) {
                 if (count($rows) > self::MAX_ROWS + 1) {
-                    throw new \RuntimeException('الملف يحتوي أكثر من ' . self::MAX_ROWS . ' سطر. قسّمه إلى عدة ملفات.');
+                    throw new \RuntimeException(__('le_fichier_contient_plus_de') . self::MAX_ROWS . __('lignes_divisez_le_en_plusieurs_fichiers'));
                 }
                 $out = [];
                 $next = 0;
@@ -281,7 +281,7 @@ final class Spreadsheet
         $zip = new \ZipArchive();
         $zip->open($tmp, \ZipArchive::OVERWRITE);
         $esc = static fn($s) => htmlspecialchars((string) $s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
-        $sheets = ['البيانات' => $rows];
+        $sheets = [__('donnees') => $rows];
         foreach ($extra as $name => $vals) {
             $sheets[$name] = array_map(static fn($v) => [$v], $vals);
         }

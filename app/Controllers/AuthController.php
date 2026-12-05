@@ -7,6 +7,7 @@ use App\Core\Audit;
 use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\DB;
+use App\Core\Lang;
 use App\Core\Session;
 
 final class AuthController extends Controller
@@ -30,7 +31,7 @@ final class AuthController extends Controller
             $this->redirect('/');
         }
         if (!self::school($code)) {
-            $this->flash('warning', 'رابط الدخول غير صحيح: لا توجد مدرسة بالرمز «' . $code . '». تأكد من الرابط مع مدير المدرسة.');
+            $this->flash('warning', __('lien_de_connexion_invalide_aucun_etablis') . $code . __('verifiez_le_lien_aupres_du_directeur'));
             $this->redirect('/login');
         }
         self::rememberCode($code);
@@ -41,7 +42,7 @@ final class AuthController extends Controller
     {
         $code = preg_match('/^[a-z0-9-]{2,20}$/', mb_strtolower($code)) ? mb_strtolower($code) : '';
         $school = $code !== '' ? self::school($code) : null;
-        $this->view('auth/login', ['pageTitle' => 'تسجيل الدخول', 'schoolCode' => $code, 'school' => $school,
+        $this->view('auth/login', ['pageTitle' => __('connexion'), 'schoolCode' => $code, 'school' => $school,
             'registrationOpen' => \App\Core\Settings::platform('registration_open', '1') === '1',
             'announcement' => \App\Core\Settings::platform('announcement', '')], 'auth');
     }
@@ -65,7 +66,7 @@ final class AuthController extends Controller
         $username = is_string($_POST['username'] ?? null) ? $_POST['username'] : '';
         $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
         if (trim($username) === '' || $password === '') {
-            $this->flash('danger', 'أدخل اسم المستخدم وكلمة المرور.');
+            $this->flash('danger', __('saisissez_le_nom_d_utilisateur_et'));
             $this->redirect('/login');
         }
         $result = Auth::attempt($code, $username, $password);
@@ -78,6 +79,11 @@ final class AuthController extends Controller
         // تذكّر رمز المدرسة على هذا الجهاز: في المرة القادمة يكفي اسم المستخدم وكلمة المرور
         if ($code !== '') {
             self::rememberCode($code);
+        }
+        // اللغة المختارة على صفحة الدخول تصبح لغة الحساب
+        $c = $_COOKIE[Lang::COOKIE] ?? null;
+        if (is_string($c) && isset(Lang::LOCALES[$c]) && $c !== (Auth::rawUser()['locale'] ?? 'ar')) {
+            Lang::remember($c);
         }
         // «تذكرني» 30 يوماً (اختياري، لا يُتاح لمالك المنصة)
         if (($_POST['remember'] ?? '') === '1' && !Auth::isOwner()) {
@@ -93,13 +99,20 @@ final class AuthController extends Controller
         $this->redirect(Auth::isOwner() ? '/platform' : '/');
     }
 
+    /** تبديل لغة الواجهة (العربية/الفرنسية) ثم العودة لنفس الصفحة */
+    public function setLocale(): void
+    {
+        Lang::remember((string) ($_POST['locale'] ?? ''));
+        $this->back(Auth::check() ? '/' : '/login');
+    }
+
     public function logout(): void
     {
         Audit::log('logout', 'user', Auth::id());
         Auth::forgetDevice();
         Auth::logout();
         Session::start();
-        Session::flash('success', 'تم تسجيل الخروج.');
+        Session::flash('success', __('vous_etes_deconnecte'));
         $this->redirect('/login');
     }
 }

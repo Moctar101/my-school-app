@@ -78,7 +78,50 @@ final class Curriculum
         'SN' => 'العلوم الطبيعية', 'M' => 'الرياضيات', 'T' => 'التقنية',
     ];
 
-    public const STAGES = ['primary' => 'تعليم أساسي', 'secondary' => 'إعدادي وثانوي', 'both' => 'أساسي وإعدادي وثانوي'];
+    public const SERIES_FR = [
+        'ST' => 'Sciences et techniques', 'LH' => 'Humanités', 'SE' => 'Sciences expérimentales', 'MT' => 'Mathématiques et techniques',
+        'LL' => 'Lettres et langues', 'LO' => 'Lettres originelles', 'LM' => 'Lettres modernes', 'LG' => 'Langues',
+        'SVT' => 'Sciences de la vie et de la terre, physique et chimie', 'MPC' => 'Mathématiques, physique et chimie', 'PCT' => 'Physique, chimie et sciences de la terre',
+        'SN' => 'Sciences naturelles', 'M' => 'Mathématiques', 'T' => 'Technique',
+    ];
+
+    /** نوع المدرسة: المفاتيح فقط هنا، والتسميات بلغة الواجهة من stages() */
+    public const STAGES = ['primary' => 'stage.primary', 'secondary' => 'stage.secondary', 'both' => 'stage.both'];
+
+    // ---------------- التسميات بلغة الواجهة (الثوابت العربية أعلاه بيانات تُطابَق عند الاستيراد) ----------------
+
+    private static function fr(?string $locale = null): bool
+    {
+        return ($locale ?? \App\Core\Lang::locale()) === 'fr';
+    }
+
+    /** @return array<string,string> رمز المستوى => اسمه */
+    public static function levels(?string $locale = null): array
+    {
+        return self::fr($locale) ? self::LEVELS_FR : self::LEVELS;
+    }
+
+    public static function levelName(?string $level, ?string $locale = null): string
+    {
+        return self::levels($locale)[$level ?? ''] ?? \App\Core\Lang::get('lvl.undefined', [], $locale);
+    }
+
+    public static function seriesName(string $code, ?string $locale = null): string
+    {
+        return (self::fr($locale) ? self::SERIES_FR : self::SERIES)[$code] ?? $code;
+    }
+
+    /** @return array<string,string> كل الشعب بلغة الواجهة */
+    public static function seriesList(): array
+    {
+        return self::fr() ? self::SERIES_FR : self::SERIES;
+    }
+
+    /** @return array<string,string> */
+    public static function stages(): array
+    {
+        return array_map(static fn($k) => __($k), self::STAGES);
+    }
 
     /** المواد المرجعية: مفتاح => [عربي, فرنسي, أسماء بديلة تُطابَق مع مواد موجودة] (بترتيب الجداول الرسمية) */
     public const SUBJECTS = [
@@ -165,7 +208,13 @@ final class Curriculum
     /** الشعب المتاحة لمستوى (فارغة = لا شعب) */
     public static function seriesFor(?string $level): array
     {
-        return self::SERIES_BY_LEVEL[$level ?? ''] ?? [];
+        $opts = self::SERIES_BY_LEVEL[$level ?? ''] ?? [];
+        if (self::fr()) {
+            foreach ($opts as $k => $v) {
+                $opts[$k] = self::SERIES_FR[$k] ?? $v;
+            }
+        }
+        return $opts;
     }
 
     public static function hasSeries(?string $level): bool
@@ -185,7 +234,7 @@ final class Curriculum
 
     public static function levelLabel(?string $level, ?string $series = null): string
     {
-        $l = self::LEVELS[$level ?? ''] ?? 'غير محدد';
+        $l = self::levelName($level);
         $opts = self::seriesFor($level);
         return $series && isset($opts[$series]) ? $l . ' — ' . $opts[$series] : $l;
     }
@@ -202,13 +251,16 @@ final class Curriculum
 
     public static function shortLabel(string $level): string
     {
+        if (self::fr()) {
+            return $level === '3AL' ? 'Terminale' : $level;
+        }
         return self::SHORT[$level] ?? $level;
     }
 
     /** المستويات الحالية حسب نوع المدرسة (بدون النظام السابق) */
     public static function levelsForStage(string $stage): array
     {
-        return array_filter(self::LEVELS, static function ($k) use ($stage) {
+        return array_filter(self::levels(), static function ($k) use ($stage) {
             if (self::isLegacy($k)) {
                 return false;
             }
@@ -221,14 +273,14 @@ final class Curriculum
     {
         $cur = self::levelsForStage($stage);
         $groups = [];
-        foreach (['AF' => 'التعليم الأساسي', 'AC' => 'التعليم الإعدادي', 'AL' => 'التعليم الثانوي'] as $suf => $title) {
+        foreach (['AF' => __('lvlgrp.AF'), 'AC' => __('lvlgrp.AC'), 'AL' => __('lvlgrp.AL')] as $suf => $title) {
             $g = array_filter($cur, static fn($k) => str_ends_with($k, $suf), ARRAY_FILTER_USE_KEY);
             if ($g) {
                 $groups[$title] = $g;
             }
         }
         if ($stage !== 'primary') {
-            $groups['النظام السابق (للأقسام القائمة)'] = array_intersect_key(self::LEVELS, array_flip(self::LEGACY));
+            $groups[__('lvlgrp.legacy')] = array_intersect_key(self::levels(), array_flip(self::LEGACY));
         }
         return $groups;
     }
@@ -323,12 +375,13 @@ final class Curriculum
     /** أنواع التقييم حسب المستوى */
     public static function evaluations(?string $level): array
     {
-        return self::isPrimary($level) ? ['امتحان'] : ['فرض1', 'فرض2', 'امتحان'];
+        return self::isPrimary($level) ? ['امتحان'] : ['فرض1', 'فرض2', 'امتحان']; // i18n-data: رموز التقييم المخزنة
     }
 
     public static function evalLabel(string $e): string
     {
-        return ['فرض1' => 'الفرض الأول', 'فرض2' => 'الفرض الثاني', 'امتحان' => 'الامتحان (التركيب)', 'اختبار' => 'اختبار'][$e] ?? $e;
+        $k = ['فرض1' => 'eval.d1', 'فرض2' => 'eval.d2', 'امتحان' => 'eval.exam', 'اختبار' => 'eval.test'][$e] ?? null; // i18n-data: رموز التقييم المخزّنة
+        return $k ? __($k) : $e;
     }
 
     public static function scale(?string $level): float
@@ -366,15 +419,15 @@ final class Curriculum
         if (preg_match('/([1-7])\s*(AF|AS|AC|AL)\b/i', $name, $m) && isset(self::LEVELS[$m[1] . strtoupper($m[2])])) {
             return $m[1] . strtoupper($m[2]);
         }
-        $map = ['الأولى' => 1, 'الاولى' => 1, 'الثانية' => 2, 'الثالثة' => 3, 'الرابعة' => 4, 'الخامسة' => 5, 'السادسة' => 6, 'السابعة' => 7, 'النهائية' => 3];
+        $map = ['الأولى' => 1, 'الاولى' => 1, 'الثانية' => 2, 'الثالثة' => 3, 'الرابعة' => 4, 'الخامسة' => 5, 'السادسة' => 6, 'السابعة' => 7, 'النهائية' => 3]; // i18n-data: أسماء أقسام عربية قديمة
         foreach ($map as $w => $n) {
             if (mb_strpos($name, $w) === false) {
                 continue;
             }
-            if (mb_strpos($name, 'إعداد') !== false || mb_strpos($name, 'اعداد') !== false) {
+            if (mb_strpos($name, 'إعداد') !== false || mb_strpos($name, 'اعداد') !== false) { // i18n-data: أسماء أقسام عربية قديمة
                 return $n <= 3 ? $n . 'AC' : '4AS';
             }
-            if (mb_strpos($name, 'ثانو') !== false || $w === 'النهائية') {
+            if (mb_strpos($name, 'ثانو') !== false || $w === 'النهائية') { // i18n-data: أسماء أقسام عربية قديمة
                 return $n <= 3 ? $n . 'AL' : ($n <= 7 ? $n . 'AS' : null);
             }
             return $n <= 6 ? $n . 'AF' : null;

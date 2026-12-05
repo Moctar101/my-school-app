@@ -50,7 +50,7 @@ final class ExpenseController extends Controller
         $from = self::FROM;
         $pg = new Paginator((int) DB::value("SELECT COUNT(*) $from WHERE $w", $p), 30);
         $this->view('expenses/index', [
-            'pageTitle'  => 'المصاريف',
+            'pageTitle'  => __('depenses'),
             'f'          => $f,
             'pg'         => $pg,
             'rows'       => DB::all(
@@ -71,7 +71,7 @@ final class ExpenseController extends Controller
     {
         $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($_POST['name'] ?? '')));
         if ($name === '' || mb_strlen($name) > 50) {
-            $this->flash('danger', 'اكتب اسم التصنيف (50 حرفاً على الأكثر).');
+            $this->flash('danger', __('saisissez_le_nom_de_la_categorie'));
             $this->redirect('/expenses');
         }
         $exists = (int) DB::value('SELECT COUNT(*) FROM expense_categories WHERE school_id = ? AND name = ?', [sid(), $name]) > 0;
@@ -79,7 +79,7 @@ final class ExpenseController extends Controller
         if (!$exists) {
             Audit::log('create', 'expense', $id, ['category' => $name]);
         }
-        $this->flash($exists ? 'info' : 'success', $exists ? "التصنيف «{$name}» موجود." : "أُضيف التصنيف «{$name}».");
+        $this->flash($exists ? 'info' : 'success', __($exists ? 'msg.category_exists' : 'msg.category_added', ['name' => $name]));
         $this->redirect('/expenses');
     }
 
@@ -88,12 +88,12 @@ final class ExpenseController extends Controller
     {
         $c = DB::one('SELECT * FROM expense_categories WHERE id = ? AND school_id = ?', [$id, sid()]) ?? $this->notFound();
         if ((int) DB::value('SELECT COUNT(*) FROM expenses WHERE category_id = ? AND school_id = ?', [$id, sid()]) > 0) {
-            $this->flash('danger', "التصنيف «{$c['name']}» مستعمل في مصاريف مسجّلة ولا يُحذف.");
+            $this->flash('danger', __('msg.category_used', ['name' => $c['name']]));
             $this->redirect('/expenses');
         }
         DB::run('DELETE FROM expense_categories WHERE id = ? AND school_id = ?', [$id, sid()]);
         Audit::log('delete', 'expense', $id, ['category' => $c['name']]);
-        $this->flash('success', "حُذف التصنيف «{$c['name']}».");
+        $this->flash('success', __('msg.category_deleted', ['name' => $c['name']]));
         $this->redirect('/expenses');
     }
 
@@ -127,7 +127,7 @@ final class ExpenseController extends Controller
         $d = $this->validated();
         $id = DB::insert('expenses', $d + ['recorded_by' => Auth::id()]);
         Audit::log('create', 'expense', $id, ['amount' => $d['amount'], 'category' => $d['category_id']]);
-        $this->flash('success', 'تم تسجيل المصروف.');
+        $this->flash('success', __('depense_enregistree'));
         $this->back('/expenses');
     }
 
@@ -137,7 +137,7 @@ final class ExpenseController extends Controller
         $d = $this->validated();
         DB::update('expenses', $d, $id);
         Audit::log('update', 'expense', $id, ['from' => $old['amount'], 'to' => $d['amount']]);
-        $this->flash('success', 'تم تعديل المصروف.');
+        $this->flash('success', __('depense_modifiee'));
         $this->back('/expenses');
     }
 
@@ -146,7 +146,7 @@ final class ExpenseController extends Controller
         $old = DB::find('expenses', $id) ?? $this->notFound();
         DB::delete('expenses', $id);
         Audit::log('delete', 'expense', $id, ['amount' => $old['amount'], 'category' => $old['category_id']]);
-        $this->flash('success', 'تم حذف المصروف.');
+        $this->flash('success', __('depense_supprimee'));
         $this->back('/expenses');
     }
 
@@ -154,10 +154,10 @@ final class ExpenseController extends Controller
     {
         $e = DB::one('SELECT e.*, ec.name AS category, u.full_name AS recorded_by_name ' . self::FROM . ' LEFT JOIN users u ON u.id = e.recorded_by WHERE e.id = ? AND e.school_id = ?', [$id, sid()]) ?? $this->notFound();
         $this->view('receipts/receipt', [
-            'pageTitle' => 'وصل مصروف', 'type' => 'expense', 'auto' => false,
+            'pageTitle' => __('recu_de_depense'), 'type' => 'expense', 'auto' => false,
             'number' => 'E-' . str_pad((string) $e['id'], 6, '0', STR_PAD_LEFT),
-            'party' => ['التصنيف' => $e['category']],
-            'lines' => [['label' => $e['category'] ?: 'مصروف', 'amount' => (float) $e['amount'], 'date' => $e['date'], 'note' => $e['note']]],
+            'party' => [__('categorie') => $e['category']],
+            'lines' => [['label' => $e['category'] ?: __('depense'), 'amount' => (float) $e['amount'], 'date' => $e['date'], 'note' => $e['note']]],
             'by' => $e['recorded_by_name'] ?? '', 'backUrl' => url('/expenses'),
         ], 'print');
     }
@@ -167,7 +167,7 @@ final class ExpenseController extends Controller
         $f = $this->filters();
         [$w, $p] = $this->where($f);
         Audit::log('export', 'expense');
-        Csv::download('expenses', ['الرقم', 'التاريخ', 'التصنيف', 'المبلغ', 'ملاحظات'], array_map(
+        Csv::download('expenses', [__('n'), __('date'), __('categorie'), __('montant'), __('remarques')], array_map(
             static fn($r) => [$r['id'], $r['date'], $r['category'], $r['amount'], $r['note']],
             DB::all('SELECT e.*, ec.name AS category ' . self::FROM . " WHERE $w ORDER BY e.date DESC", $p)
         ));

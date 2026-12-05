@@ -33,7 +33,7 @@ final class AssignmentController extends Controller
             }
         }
         $locks = [];
-        foreach (Result::TERMS as $t => $l) {
+        foreach (Result::terms() as $t => $l) {
             $locks[$t] = Teacher::lockDate($t);
         }
         $teachers = Teacher::staff();
@@ -46,9 +46,9 @@ final class AssignmentController extends Controller
             $load[(int) $r['employee_id']] = $r;
         }
         $this->view('teachers/index', [
-            'pageTitle' => 'الأساتذة والإسناد', 'classes' => $classes, 'class' => $class,
+            'pageTitle' => __('enseignants_et_affectations'), 'classes' => $classes, 'class' => $class,
             'plan' => $class ? Curriculum::planForClass($class) : [], 'current' => $current, 'teachers' => $teachers,
-            'load' => $load, 'locks' => $locks, 'terms' => Result::TERMS, 'hours' => self::UNLOCK_HOURS,
+            'load' => $load, 'locks' => $locks, 'terms' => Result::terms(), 'hours' => self::UNLOCK_HOURS,
         ]);
     }
 
@@ -57,7 +57,7 @@ final class AssignmentController extends Controller
     {
         $class = ClassRoom::find((int) ($_POST['class_id'] ?? 0));
         if (!$class) {
-            $this->notFound('القسم غير موجود.');
+            $this->notFound(__('classe_introuvable'));
         }
         $subjects = array_map('intval', array_column(Curriculum::planForClass($class), 'id'));
         $teacherIds = array_map('intval', array_column(Teacher::staff(), 'id'));
@@ -90,7 +90,7 @@ final class AssignmentController extends Controller
             }
         });
         Audit::log('update', 'assignment', (int) $class['id'], ['assigned' => $n]);
-        $this->flash('success', "تم حفظ إسناد {$n} مادة لقسم «{$class['name']}».");
+        $this->flash('success', __('msg.assign_saved', ['n' => $n, 'class' => $class['name']]));
         $this->redirect('/teachers', ['class_id' => $class['id']]);
     }
 
@@ -99,17 +99,17 @@ final class AssignmentController extends Controller
     {
         $posted = is_array($_POST['lock'] ?? null) ? $_POST['lock'] : [];
         $saved = [];
-        foreach (Result::TERMS as $t => $l) {
+        foreach (Result::terms() as $t => $l) {
             $v = trim((string) ($posted[$t] ?? ''));
             if ($v !== '' && !Validator::isDate($v)) {
-                $this->flash('danger', 'تاريخ غير صالح للفصل ' . $l . '.');
+                $this->flash('danger', __('date_invalide_pour_le_trimestre') . $l . '.');
                 $this->redirect('/teachers');
             }
             Settings::set('grade_lock_' . $t, $v);
             $saved[$t] = $v;
         }
         Audit::log('update', 'grade_lock', null, $saved);
-        $this->flash('success', 'تم حفظ آجال قفل النقاط.');
+        $this->flash('success', __('delais_de_verrouillage_des_notes_enregis'));
         $this->redirect('/teachers', ['class_id' => (int) ($_POST['class_id'] ?? 0) ?: null]);
     }
 
@@ -121,7 +121,7 @@ final class AssignmentController extends Controller
         $until = in_array($hours, self::UNLOCK_HOURS, true) ? date('Y-m-d H:i:s', time() + $hours * 3600) : null;
         DB::run('UPDATE teacher_assignments SET unlocked_until = ? WHERE id = ? AND school_id = ?', [$until, $id, sid()]);
         Audit::log($until ? 'unlock' : 'lock', 'assignment', $id, ['until' => $until]);
-        $this->flash('success', $until ? 'سُمح للأستاذ بتعديل نقاط هذه المادة حتى ' . date_ar($until, true) . '.' : 'سُحب الإذن.');
+        $this->flash('success', $until ? __('l_enseignant_peut_modifier_les_notes') . date_ar($until, true) . '.' : __('autorisation_retiree'));
         $this->redirect('/teachers', ['class_id' => (int) $a['class_id']]);
     }
 }

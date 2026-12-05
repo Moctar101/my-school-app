@@ -22,6 +22,7 @@ const OWNER = Router::OWNER;
 // ---------------- عام ----------------
 $router->get('/login', [C\AuthController::class, 'showLogin'], Router::PUBLIC);
 $router->post('/login', [C\AuthController::class, 'login'], Router::PUBLIC);
+$router->post('/lang', [C\AuthController::class, 'setLocale'], Router::PUBLIC);
 $router->get('/s/{code}', [C\AuthController::class, 'schoolLink'], Router::PUBLIC);
 $router->get('/register', [C\RegisterController::class, 'show'], Router::PUBLIC);
 $router->post('/register', [C\RegisterController::class, 'store'], Router::PUBLIC);

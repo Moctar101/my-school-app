@@ -15,7 +15,7 @@ final class SubscriptionController extends Controller
     {
         $school = Tenant::school() ?? $this->notFound();
         $this->view('subscription/show', [
-            'pageTitle' => 'الاشتراك',
+            'pageTitle' => __('abonnement'),
             'school'    => $school,
             'state'     => Tenant::state($school),
             'daysLeft'  => Tenant::daysLeft($school),

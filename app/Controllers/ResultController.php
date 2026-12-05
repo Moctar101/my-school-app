@@ -28,7 +28,7 @@ final class ResultController extends Controller
     {
         [$classes, $class, $term] = $this->pick();
         $sheet = $class ? Result::classSheet($class, $term) : null;
-        $data = ['pageTitle' => 'النتائج', 'classes' => $classes, 'class' => $class, 'term' => $term, 'sheet' => $sheet, 'terms' => Result::TERMS];
+        $data = ['pageTitle' => __('resultats'), 'classes' => $classes, 'class' => $class, 'term' => $term, 'sheet' => $sheet, 'terms' => Result::terms()];
         if ($this->query('print') === '1' && $class) {
             $this->view('results/sheet_print', $data, 'print');
             return;
@@ -40,7 +40,7 @@ final class ResultController extends Controller
     public function annual(): void
     {
         [$classes, $class] = $this->pick();
-        $data = ['pageTitle' => 'النتائج السنوية', 'classes' => $classes, 'class' => $class,
+        $data = ['pageTitle' => __('resultats_annuels'), 'classes' => $classes, 'class' => $class,
             'annual' => $class ? Result::annual($class) : null];
         if ($this->query('print') === '1' && $class) {
             $this->view('results/annual_print', $data, 'print');
@@ -65,9 +65,9 @@ final class ResultController extends Controller
         $evals = Curriculum::evaluations($class['level_code'] ?? null);
         $students = $class ? Student::byClass((int) $class['id']) : [];
         $this->view('results/entry', [
-            'pageTitle' => 'إدخال الدرجات', 'classes' => $classes, 'class' => $class, 'plan' => $plan, 'subject' => $subject,
+            'pageTitle' => __('saisie_des_notes'), 'classes' => $classes, 'class' => $class, 'plan' => $plan, 'subject' => $subject,
             'students' => $students, 'existing' => $subject ? self::existing($students, (int) $subject['id'], $term) : [],
-            'term' => $term, 'evals' => $evals, 'terms' => Result::TERMS, 'max' => $this->maxFor($class, $subject),
+            'term' => $term, 'evals' => $evals, 'terms' => Result::terms(), 'max' => $this->maxFor($class, $subject),
             'action' => '/results/entry', 'locked' => false,
         ]);
     }
@@ -109,12 +109,12 @@ final class ResultController extends Controller
             }
         }
         if (!$class || !$subject || $term === null) {
-            $this->flash('danger', 'بيانات غير صالحة.');
+            $this->flash('danger', __('donnees_invalides'));
             $this->redirect('/results/entry');
         }
         $r = self::storeGrid($class, $subject, $term, $_POST);
         if ($r === null) {
-            $this->flash('danger', 'بيانات غير صالحة.');
+            $this->flash('danger', __('donnees_invalides'));
             $this->redirect('/results/entry');
         }
         $this->flashSaved($r, $subject);
@@ -126,8 +126,8 @@ final class ResultController extends Controller
     {
         [$saved, $bad, $max] = $r;
         $this->flash($bad ? 'warning' : 'success', $bad
-            ? "تم حفظ {$saved} درجة. {$bad} درجة غير صالحة (يجب أن تكون بين 0 و " . num($max, 0) . ') ولم تُحفظ.'
-            : "تم حفظ {$saved} درجة لمادة «{$subject['name_ar']}».");
+            ? __('msg.grades_saved_bad', ['saved' => $saved, 'bad' => $bad, 'max' => num($max, 0)])
+            : __('msg.grades_saved', ['saved' => $saved, 'subject' => subject_name($subject)]));
     }
 
     /** معاملات العودة إلى الشاشة (أو المادة التالية عند «حفظ والتالية») */
@@ -261,9 +261,9 @@ final class ResultController extends Controller
                  JOIN classes c ON c.id = e.class_id LEFT JOIN subjects sub ON sub.id = g.subject_id LEFT JOIN users u ON u.id = g.user_id';
         $pg = new \App\Core\Paginator((int) DB::value("SELECT COUNT(*) $from WHERE $where", $p), 50);
         $this->view('results/log', [
-            'pageTitle' => 'سجل تعديل النقاط', 'classes' => $classes, 'classId' => $classId, 'pg' => $pg,
+            'pageTitle' => __('historique_des_modifications_de_notes'), 'classes' => $classes, 'classId' => $classId, 'pg' => $pg,
             'student' => $studentId ? Student::find($studentId) : null,
-            'rows' => DB::all("SELECT g.*, e.student_id, s.full_name, c.name AS class_name, sub.name_ar AS subject_name, u.full_name AS user_name, u.username
+            'rows' => DB::all("SELECT g.*, e.student_id, s.full_name, c.name AS class_name, " . subject_sql('sub') . " AS subject_name, u.full_name AS user_name, u.username
                                $from WHERE $where ORDER BY g.id DESC LIMIT ? OFFSET ?", [...$p, $pg->perPage, $pg->offset()]),
         ]);
     }
@@ -271,10 +271,10 @@ final class ResultController extends Controller
     /** كشف الدرجات (بطاقة التلميذ) */
     public function transcript(int $id): void
     {
-        $student = Student::find($id) ?? $this->notFound('التلميذ غير موجود.');
+        $student = Student::find($id) ?? $this->notFound(__('eleve_introuvable'));
         // كشف سنة سابقة: ?year_id=… (التسجيل في تلك السنة)، وإلا التسجيل المرجعي
         $yearId = $this->queryInt('year_id', (int) ($student['school_year_id'] ?? 0));
-        $enr = Student::enrollment($id, $yearId) ?? $this->notFound('التلميذ غير مسجل في تلك السنة.');
+        $enr = Student::enrollment($id, $yearId) ?? $this->notFound(__('l_eleve_n_est_pas_inscrit'));
         $class = ClassRoom::find((int) $enr['class_id']) ?? $this->notFound();
         $term = Result::term($this->query('term')) ?? 1;
         $sheets = self::sheets($class);
@@ -286,7 +286,7 @@ final class ResultController extends Controller
     private static function sheets(array $class): array
     {
         $out = [];
-        foreach (array_keys(Result::TERMS) as $t) {
+        foreach (array_keys(Result::terms()) as $t) {
             $out[$t] = Result::classSheet($class, $t);
         }
         return $out;
@@ -317,7 +317,7 @@ final class ResultController extends Controller
         );
         $year = \App\Models\SchoolYear::find((int) $class['school_year_id']);
         return [
-            'pageTitle' => 'كشف درجات ' . $student['full_name'], 'student' => $student, 'class' => $class, 'term' => $term,
+            'pageTitle' => __('bulletin_de_notes') . $student['full_name'], 'student' => $student, 'class' => $class, 'term' => $term,
             'sheet' => $current, 'termData' => $termData, 'mine' => $termData[$term] ?? null, 'general' => $general,
             'absences' => $absences, 'yearName' => $year['name'] ?? '',
             'showAnnual' => $term === 3, 'pass' => $current['pass'],
@@ -328,7 +328,7 @@ final class ResultController extends Controller
     /** كل كشوف القسم دفعة واحدة للطباعة (صفحة لكل تلميذ) */
     public function classTranscripts(): void
     {
-        $class = ClassRoom::find($this->queryInt('class_id')) ?? $this->notFound('القسم غير موجود.');
+        $class = ClassRoom::find($this->queryInt('class_id')) ?? $this->notFound(__('classe_introuvable'));
         $term = Result::term($this->query('term')) ?? 1;
         @set_time_limit(60);
         $sheets = self::sheets($class);
@@ -342,7 +342,7 @@ final class ResultController extends Controller
             }
         }
         $this->view('results/transcripts_class', [
-            'pageTitle' => 'كشوف ' . $class['name'] . ' — الفصل ' . term_label($term), 'class' => $class, 'term' => $term,
+            'pageTitle' => __('bulletins') . $class['name'] . __('trimestre') . term_label($term), 'class' => $class, 'term' => $term,
             'pages' => $pages, 'backUrl' => url('/results', ['class_id' => $class['id'], 'term' => $term]),
         ], 'print');
     }

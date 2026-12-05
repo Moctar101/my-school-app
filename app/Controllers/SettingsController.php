@@ -14,7 +14,7 @@ final class SettingsController extends Controller
 {
     public function index(): void
     {
-        $this->view('settings/index', ['pageTitle' => 'الإعدادات', 's' => Settings::all(), 'years' => SchoolYear::all(),
+        $this->view('settings/index', ['pageTitle' => __('parametres'), 's' => Settings::all(), 'years' => SchoolYear::all(),
             'school' => \App\Core\Tenant::school()]);
     }
 
@@ -47,7 +47,7 @@ final class SettingsController extends Controller
         ]);
         $stage = (string) ($_POST['stage'] ?? '');
         if (!array_key_exists($stage, \App\Models\Curriculum::STAGES)) {
-            $err['stage'] = 'نوع المدرسة غير صالح.';
+            $err['stage'] = __('type_d_etablissement_invalide');
         }
         foreach (['term_w1', 'term_w2', 'term_w3'] as $k) {
             $d[$k] = ($d[$k] ?? '') === '' || $d[$k] === null ? '1' : $d[$k];   // فارغ = 1 (متوسط بسيط)
@@ -56,10 +56,10 @@ final class SettingsController extends Controller
         // السنة الحالية لا تُمسح أبداً من هنا: حقل فارغ = إبقاء السنة الحالية كما هي
         $d['current_year_id'] = $d['current_year_id'] ?: (string) SchoolYear::currentId();
         if (!$err && (float) $d['term_w1'] + (float) $d['term_w2'] + (float) $d['term_w3'] <= 0) {
-            $err['term_w1'] = 'مجموع أوزان الفصول يجب أن يكون أكبر من صفر.';
+            $err['term_w1'] = __('la_somme_des_coefficients_des_trimestres');
         }
         if (!$err && $d['current_year_id'] && !SchoolYear::find((int) $d['current_year_id'])) {
-            $err['current_year_id'] = 'السنة غير موجودة.';
+            $err['current_year_id'] = __('annee_introuvable');
         }
         [$logo, $logoErr] = Upload::image($_FILES['logo'] ?? [], 'branding', 400, 'png');
         if ($logoErr) {
@@ -79,7 +79,7 @@ final class SettingsController extends Controller
             Settings::set('logo_file', $logo);
         }
         Audit::log('settings', 'settings');
-        $this->flash('success', 'تم حفظ الإعدادات.');
+        $this->flash('success', __('parametres_enregistres'));
         $this->redirect('/settings');
     }
 }

@@ -68,10 +68,10 @@ final class Router
         if ($allowedMethods) {
             http_response_code(405);
             header('Allow: ' . implode(', ', array_unique($allowedMethods)));
-            View::error(405, 'طريقة الطلب غير مسموحة لهذا الرابط.');
+            View::error(405, __('methode_de_requete_non_autorisee_pour'));
             return;
         }
-        View::error(404, 'الصفحة التي تبحث عنها غير موجودة أو نُقلت.');
+        View::error(404, __('la_page_demandee_n_existe_pas'));
     }
 
     private function guard($roles, string $method): void
@@ -79,10 +79,10 @@ final class Router
         if ($method === 'POST' && !Csrf::verifyRequest()) {
             http_response_code(419);
             if (is_ajax()) {
-                self::json(['ok' => false, 'message' => 'انتهت صلاحية النموذج. حدّث الصفحة وأعد المحاولة.'], 419);
+                self::json(['ok' => false, 'message' => __('le_formulaire_a_expire_actualisez_la')], 419);
             }
-            Session::flash('danger', 'انتهت صلاحية النموذج. أعد المحاولة.');
-            View::error(419, 'انتهت صلاحية النموذج (حماية CSRF). ارجع للصفحة السابقة وحدّثها ثم أعد المحاولة.');
+            Session::flash('danger', __('le_formulaire_a_expire_reessayez'));
+            View::error(419, __('le_formulaire_a_expire_protection_csrf'));
             exit;
         }
 
@@ -90,12 +90,12 @@ final class Router
             return;
         }
         if (!is_array($roles) || $roles === []) {
-            View::error(403, 'غير مسموح.');
+            View::error(403, __('non_autorise'));
             exit;
         }
         if (!Auth::check()) {
             if (is_ajax()) {
-                self::json(['ok' => false, 'message' => 'انتهت الجلسة، سجّل الدخول من جديد.'], 401);
+                self::json(['ok' => false, 'message' => __('session_expiree_reconnectez_vous')], 401);
             }
             if ($method === 'GET') {
                 Session::set('_intended', current_path() . (isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : ''));
@@ -110,7 +110,7 @@ final class Router
         if (Settings::platform('maintenance') === '1' && $raw['role_id'] !== Auth::OWNER && (int) ($raw['is_tester'] ?? 0) !== 1
             && $path !== '/logout') {
             http_response_code(503);
-            View::render('errors/state', ['pageTitle' => 'صيانة', 'state' => 'maintenance',
+            View::render('errors/state', ['pageTitle' => __('maintenance'), 'state' => 'maintenance',
                 'message' => Settings::platform('maintenance_message')], 'auth');
             exit;
         }
@@ -135,8 +135,8 @@ final class Router
             if ($state === 'readonly') {
                 // انتهى الاشتراك حديثاً: القراءة والطباعة والتصدير مسموحة (كل طلبات GET)، وأي تعديل (POST) مرفوض
                 if ($method !== 'GET' && $method !== 'HEAD') {
-                    $msg = 'انتهى اشتراك المدرسة: الحساب في وضع القراءة والتصدير فقط حتى ' . date_ar(Tenant::lockDate(Tenant::school()))
-                        . '. جدّد الاشتراك لاستئناف التعديل.';
+                    $msg = __('abonnement_expire_le_compte_est_en') . date_ar(Tenant::lockDate(Tenant::school()))
+                        . __('renouvelez_l_abonnement_pour_reprendre_l');
                     if (is_ajax()) {
                         self::json(['ok' => false, 'message' => $msg], 403);
                     }
@@ -151,10 +151,10 @@ final class Router
                 }
             } elseif ($state !== 'active') {
                 if (is_ajax()) {
-                    self::json(['ok' => false, 'message' => 'حساب المدرسة غير مفعّل حالياً.'], 403);
+                    self::json(['ok' => false, 'message' => __('le_compte_de_l_etablissement_n')], 403);
                 }
                 http_response_code(403);
-                View::render('errors/state', ['pageTitle' => 'حساب المدرسة', 'state' => $state, 'school' => Tenant::school()], 'auth');
+                View::render('errors/state', ['pageTitle' => __('compte_de_l_etablissement'), 'state' => $state, 'school' => Tenant::school()], 'auth');
                 exit;
             }
         }
@@ -168,9 +168,9 @@ final class Router
     {
         Audit::log('forbidden', 'route', null, ['path' => current_path()]);
         if (is_ajax()) {
-            self::json(['ok' => false, 'message' => 'لا تملك صلاحية هذا الإجراء.'], 403);
+            self::json(['ok' => false, 'message' => __('vous_n_avez_pas_le_droit')], 403);
         }
-        View::error(403, 'لا تملك صلاحية الوصول إلى هذه الصفحة.');
+        View::error(403, __('vous_n_avez_pas_acces_a'));
         exit;
     }
 

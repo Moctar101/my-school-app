@@ -38,7 +38,7 @@ final class Auth
         $ip = client_ip();
         if (self::tooManyAttempts($key, $ip)) {
             Audit::log('login_blocked', 'user', null, ['username' => $key]);
-            return ['ok' => false, 'message' => 'محاولات كثيرة غير ناجحة. أعد المحاولة بعد ' . self::WINDOW_MINUTES . ' دقيقة.'];
+            return ['ok' => false, 'message' => __('trop_de_tentatives_echouees_reessayez_da') . self::WINDOW_MINUTES . __('minutes')];
         }
 
         $row = self::lookup($code, $username);
@@ -51,10 +51,10 @@ final class Auth
         if (!$valid) {
             usleep(random_int(200000, 500000));
             Audit::log('login_failed', 'user', $row ? (int) $row['id'] : null, ['username' => $key], $row['school_id'] ?? null);
-            return ['ok' => false, 'message' => 'رمز المدرسة أو اسم المستخدم أو كلمة المرور غير صحيحة.'];
+            return ['ok' => false, 'message' => __('code_d_etablissement_nom_d_utilisateur')];
         }
         if (!$active) {
-            return ['ok' => false, 'message' => 'هذا الحساب معطّل. تواصل مع مدير المدرسة.'];
+            return ['ok' => false, 'message' => __('ce_compte_est_desactive_contactez_le')];
         }
 
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) {
@@ -126,7 +126,7 @@ final class Auth
             Session::start();
             self::$loaded = true;
             if (!self::fromRemember()) {
-                Session::flash('warning', 'انتهت الجلسة لأسباب أمنية. سجّل الدخول من جديد.');
+                Session::flash('warning', __('session_expiree_pour_des_raisons_de'));
                 return null;
             }
             $s = $_SESSION['auth'];
@@ -136,7 +136,7 @@ final class Auth
             }
             $s = $_SESSION['auth'];
         }
-        $row = DB::one('SELECT id, username, full_name, role_id, school_id, employee_id, is_active, is_tester FROM users WHERE id = ?', [(int) $s['id']]);
+        $row = DB::one('SELECT id, username, full_name, role_id, school_id, employee_id, is_active, is_tester, locale FROM users WHERE id = ?', [(int) $s['id']]);
         if (!$row || (int) $row['is_active'] !== 1) {
             self::logout();
             return null;
@@ -315,20 +315,20 @@ final class Auth
     public static function passwordProblem(string $password, string $username = ''): ?string
     {
         if (mb_strlen($password) < 8) {
-            return 'كلمة المرور يجب ألا تقل عن 8 أحرف.';
+            return __('le_mot_de_passe_doit_contenir');
         }
         if (mb_strlen($password) > 128) {
-            return 'كلمة المرور طويلة جداً.';
+            return __('mot_de_passe_trop_long');
         }
         if (!preg_match('/\d/', $password) || !preg_match('/\D/', $password)) {
-            return 'كلمة المرور يجب أن تحتوي على أرقام وحروف معاً.';
+            return __('le_mot_de_passe_doit_contenir_2');
         }
         if ($username !== '' && mb_stripos($password, $username) !== false) {
-            return 'كلمة المرور يجب ألا تحتوي اسم المستخدم.';
+            return __('le_mot_de_passe_ne_doit');
         }
         $weak = ['12345678', 'password', 'password1', 'azerty123', 'qwerty123', '123456789', 'admin123'];
         if (in_array(mb_strtolower($password), $weak, true)) {
-            return 'كلمة المرور شائعة جداً، اختر غيرها.';
+            return __('mot_de_passe_trop_courant_choisissez');
         }
         return null;
     }

@@ -127,6 +127,7 @@ CREATE TABLE `users` (
   `employee_id` INT NULL,                    -- حساب الأستاذ مرتبط بملفه في الموظفين
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `is_tester` TINYINT(1) NOT NULL DEFAULT 0,
+  `locale` VARCHAR(5) NOT NULL DEFAULT 'ar',         -- لغة الواجهة: ar | fr
   `last_login_at` DATETIME NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

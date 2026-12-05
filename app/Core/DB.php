@@ -39,7 +39,7 @@ final class DB
                     self::$pdo = new PDO($dsn, (string) ($c['user'] ?? ''), (string) ($c['pass'] ?? ''), $options);
                 } catch (\PDOException $e) {
                     // لا نُظهر رسالة PDO (قد تحتوي اسم المستخدم والخادم)
-                    throw new \RuntimeException('تعذر الاتصال بقاعدة البيانات.', 0, $e);
+                    throw new \RuntimeException(__('connexion_a_la_base_de_donnees'), 0, $e);
                 }
                 $offset = (new \DateTime())->format('P');
                 self::$pdo->exec("SET time_zone = '" . $offset . "'");

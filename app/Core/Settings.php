@@ -37,12 +37,12 @@ final class Settings
         'grade_lock_3'      => '',
         'logo_file'         => '',
         // رسالة تذكير الأولياء عبر واتساب
-        'wa_reminder'       => 'السلام عليكم {guardian}، نذكّركم بأن رسوم التلميذ(ة) {student} ({class}) لشهر {months} لم تُسدَّد بعد. المبلغ المتبقي: {amount}. شكراً لتعاونكم — {school}',
-        'wa_absence'        => 'السلام عليكم {guardian}، نُعلمكم بغياب التلميذ(ة) {student} ({class}) بتاريخ {date}. نرجو التواصل مع الإدارة — {school}',
+        'wa_reminder'       => '@tpl.wa_reminder',   // «@مفتاح» = نص افتراضي مترجم بلغة الواجهة
+        'wa_absence'        => '@tpl.wa_absence',
     ];
 
     public const PLATFORM_DEFAULTS = [
-        'platform_name'       => 'منصة تسيير المدارس',
+        'platform_name'       => '@platform.name',
         'platform_phone'      => '',
         'platform_whatsapp'   => '',
         'platform_email'      => '',
@@ -50,7 +50,7 @@ final class Settings
         'price_text'          => '',
         'registration_open'   => '1',
         'maintenance'         => '0',
-        'maintenance_message' => 'المنصة في صيانة قصيرة، نعود قريباً.',
+        'maintenance_message' => '@platform.maintenance',
         'announcement'        => '',
         'logo_file'           => '',
         'demo_password'       => '',   // كلمة مرور حسابات مدرسة العرض (تُعرض للمالك فقط)
@@ -85,6 +85,16 @@ final class Settings
             } catch (\PDOException $e) {
                 // قاعدة غير مهيأة بعد
             }
+            $defaults = $sid === 0 ? self::PLATFORM_DEFAULTS : self::DEFAULTS;
+            foreach ($data as $k => $v) {
+                // قيمة محفوظة تطابق النص الافتراضي بإحدى اللغتين (حُفظت كما هي من صفحة الإعدادات) ⇒ تُترجم كالافتراضي
+                if (is_string($v) && self::isDefaultText($defaults[$k] ?? null, $v)) {
+                    $v = $data[$k] = (string) $defaults[$k];
+                }
+                if (is_string($v) && str_starts_with($v, '@') && preg_match('/^@[a-z_.]+$/', $v)) {
+                    $data[$k] = __(substr($v, 1));
+                }
+            }
             self::$cache[$sid] = $data;
         }
         return self::$cache[$sid];
@@ -101,12 +111,31 @@ final class Settings
         return self::get($key, $default, 0);
     }
 
+    /** هل النص هو القيمة الافتراضية المترجمة (بالعربية أو الفرنسية) لإعداد افتراضيه «@مفتاح»؟ */
+    private static function isDefaultText(mixed $default, string $value): bool
+    {
+        if (!is_string($default) || !str_starts_with($default, '@') || $value === '' || $value === $default) {
+            return false;
+        }
+        $norm = static fn(string $s): string => trim(str_replace("\r\n", "\n", $s));
+        foreach (array_keys(Lang::LOCALES) as $l) {
+            if ($norm($value) === $norm(Lang::get(substr($default, 1), [], $l))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function set(string $key, string $value, ?int $schoolId = null): void
     {
         $sid = $schoolId ?? Tenant::id();
         $allowed = $sid === 0 ? self::PLATFORM_DEFAULTS : self::DEFAULTS;
         if (!array_key_exists($key, $allowed)) {
             throw new \InvalidArgumentException('Unknown setting');
+        }
+        // النص الافتراضي كما هو ⇒ لا يُخزَّن، فيبقى مترجماً حسب لغة كل مستخدم
+        if (self::isDefaultText($allowed[$key], $value)) {
+            $value = '';
         }
         if ($sid > 0 && $key === 'school_name') {
             DB::run('UPDATE schools SET name = ? WHERE id = ?', [$value, $sid]);

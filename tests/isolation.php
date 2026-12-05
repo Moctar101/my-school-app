@@ -100,7 +100,7 @@ $posts = [
     ["/users/$usr1", ['full_name' => 'HACK', 'role_id' => 1]], ["/users/$usr1/delete", []],
     ['/results/entry', ['class_id' => $cls1, 'subject_id' => $sub1, 'term' => '1', 'eval' => 'امتحان', 'score' => [$enr1 => '0']]],
     ["/students/$s1/archive", []], ["/students/$s1/restore", []], ["/students/$s1/enroll", ['class_id' => $cls1]],
-    ['/attendance/roll', ['class_id' => $cls1, 'date' => $today, 'period' => 'اليوم كاملاً', 'status' => [$s1 => 'absent']]],
+    ['/attendance/roll', ['class_id' => $cls1, 'date' => $today, 'period' => 'day', 'status' => [$s1 => 'absent']]],
 ];
 foreach ($posts as [$p, $d]) {
     $f->get('/profile');

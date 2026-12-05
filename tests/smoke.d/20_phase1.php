@@ -44,7 +44,7 @@ $surv->get('/results/log', 403);
 check(true, 'سجل النقاط للمدير فقط');
 
 echo "== المرحلة 1: الغياب بلا تكرار\n";
-$roll = ['class_id' => $primary['id'], 'date' => date('Y-m-d'), 'period' => 'اليوم كاملاً'];
+$roll = ['class_id' => $primary['id'], 'date' => date('Y-m-d'), 'period' => 'day'];
 $surv->get('/attendance/roll?class_id=' . $primary['id']);
 $surv->post('/attendance/roll', $roll + ['status' => [$students[0] => 'absent', $students[1] => 'present']]);
 $surv->post('/attendance/roll', $roll + ['status' => [$students[0] => 'late', $students[1] => 'present']]);

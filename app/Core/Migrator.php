@@ -18,7 +18,7 @@ final class Migrator
 {
     /** بنية المرحلة 2-أ (schema.sql) */
     public const BASELINE = 10;
-    public const VERSION = 11;
+    public const VERSION = 12;
 
     public static function ensure(): void
     {
@@ -48,6 +48,7 @@ final class Migrator
             }
             // ترقيات ما بعد الإطلاق تُستدعى هنا بالترتيب
             self::v11();
+            self::v12();
             @file_put_contents($marker, (string) self::VERSION, LOCK_EX);
         } finally {
             if ($lock) {
@@ -62,6 +63,19 @@ final class Migrator
     {
         if (!self::hasTable('remember_tokens')) {
             DB::run(self::REMEMBER_DDL);
+        }
+    }
+
+    /** 2-ب: لغة واجهة كل مستخدم (ar | fr) */
+    private static function v12(): void
+    {
+        self::addColumn('users', 'locale', "VARCHAR(5) NOT NULL DEFAULT 'ar' AFTER `is_tester`");
+        // الفترات كانت نصاً عربياً؛ تصبح رموزاً مستقلة عن اللغة (day/am/pm/s1..s8)
+        foreach (['اليوم كاملاً' => 'day', 'الفترة الصباحية' => 'am', 'الفترة المسائية' => 'pm'] as $old => $new) { // i18n-data
+            DB::run('UPDATE attendance_students SET period = ? WHERE period = ?', [$new, $old]);
+        }
+        for ($i = 1; $i <= 12; $i++) {
+            DB::run('UPDATE attendance_students SET period = ? WHERE period = ?', ['s' . $i, 'الحصة ' . $i]); // i18n-data
         }
     }
 

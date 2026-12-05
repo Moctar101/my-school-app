@@ -16,16 +16,16 @@ final class SystemController extends Controller
 {
     /** امتداد => [ضروري؟، ما يتأثر، البديل حين يغيب] */
     public const EXTENSIONS = [
-        'pdo_mysql' => [true, 'قاعدة البيانات', null],
-        'mbstring'  => [true, 'النصوص العربية', null],
-        'json'      => [true, 'الإعدادات والاستيراد', null],
-        'gd'        => [false, 'تصغير الصور على الخادم وصورة الشعار', 'الصور تُصغَّر في المتصفح قبل الرفع، وتُحفظ كما هي'],
-        'zip'       => [false, 'قالب Excel والاستيراد من xlsx والنسخة الاحتياطية بالصور', 'قالب CSV، واستيراد CSV فقط، ونسخة احتياطية json.gz بلا صور'],
-        'zlib'      => [false, 'ضغط الصفحات والنسخة json.gz', 'صفحات غير مضغوطة، ونسخة JSON'],
-        'iconv'     => [false, 'تحويل ملفات CSV العربية القديمة', 'جدول تحويل Windows-1256 مدمج'],
-        'intl'      => [false, 'تنسيق التواريخ والأرقام', 'تنسيق مدمج في التطبيق'],
-        'fileinfo'  => [false, 'فحص نوع الملفات المرفوعة', 'فحص التوقيع في بداية الملف'],
-        'openssl'   => [false, 'الاتصالات المشفرة الصادرة', 'لا يحتاجها التطبيق حالياً'],
+        'pdo_mysql' => [true, 'ext.pdo_mysql.feature', null],
+        'mbstring' => [true, 'ext.mbstring.feature', null],
+        'json' => [true, 'ext.json.feature', null],
+        'gd' => [false, 'ext.gd.feature', 'ext.gd.fallback'],
+        'zip' => [false, 'ext.zip.feature', 'ext.zip.fallback'],
+        'zlib' => [false, 'ext.zlib.feature', 'ext.zlib.fallback'],
+        'iconv' => [false, 'ext.iconv.feature', 'ext.iconv.fallback'],
+        'intl' => [false, 'ext.intl.feature', 'ext.intl.fallback'],
+        'fileinfo' => [false, 'ext.fileinfo.feature', 'ext.fileinfo.fallback'],
+        'openssl' => [false, 'ext.openssl.feature', 'ext.openssl.fallback'],
     ];
 
     public function index(): void
@@ -33,6 +33,8 @@ final class SystemController extends Controller
         $ext = [];
         foreach (self::EXTENSIONS as $name => [$required, $feature, $fallback]) {
             $ok = $name === 'zip' ? Spreadsheet::zip() : extension_loaded($name);
+            $feature = __($feature);
+            $fallback = $fallback === null ? null : __($fallback);
             $ext[] = compact('name', 'required', 'feature', 'fallback', 'ok');
         }
         $dirs = [];
@@ -42,7 +44,7 @@ final class SystemController extends Controller
         }
         $marker = BASE_PATH . '/storage/cache/schema_version';
         $this->view('platform/system', [
-            'pageTitle' => 'تشخيص الخادم', 'ext' => $ext, 'dirs' => $dirs,
+            'pageTitle' => __('diagnostic_du_serveur'), 'ext' => $ext, 'dirs' => $dirs,
             'php' => PHP_VERSION, 'sapi' => PHP_SAPI,
             'db' => (string) DB::value('SELECT VERSION()'),
             'schema' => ['code' => Migrator::VERSION, 'db' => is_file($marker) ? (int) trim((string) file_get_contents($marker)) : null],

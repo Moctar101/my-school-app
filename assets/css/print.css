@@ -94,3 +94,6 @@ body { margin: 0; background: #e9eeeb; color: #111; font-family: "IBM Plex Sans 
 .page-break { break-after: page; page-break-after: always; }
 .pbtn-note { align-self: center; color: #5b6a64; font-size: .9rem; }
 @media print { .bulk-page .sheet { margin: 0; } }
+
+/* الوثائق بالفرنسية: سهم «رجوع» يتجه يساراً */
+[dir="ltr"] .bi-arrow-right, [dir="ltr"] .bi-arrow-left { display: inline-block; transform: scaleX(-1); }

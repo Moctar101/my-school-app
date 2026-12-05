@@ -31,7 +31,7 @@ final class Teacher
     {
         return DB::all(
             'SELECT ta.id, ta.class_id, ta.subject_id, ta.unlocked_until, c.name AS class_name, c.level_code, c.series,
-                    s.name_ar AS subject_name,
+                    ' . subject_sql('s') . ' AS subject_name,
                     (SELECT COUNT(*) FROM enrollments e JOIN students st ON st.id = e.student_id
                       WHERE e.class_id = c.id AND st.archived_at IS NULL) AS students_count
              FROM teacher_assignments ta
@@ -81,12 +81,12 @@ final class Teacher
             return '';
         }
         if (self::unlocked($assignment) && today() > $d) {
-            return 'أذن لك المدير بالتعديل حتى ' . date_ar((string) $assignment['unlocked_until'], true) . '.';
+            return __('le_directeur_vous_autorise_a_modifier') . date_ar((string) $assignment['unlocked_until'], true) . '.';
         }
         if (today() > $d) {
-            return 'أُقفلت نقاط الفصل ' . term_label($term) . ' منذ ' . date_ar($d) . '. للتعديل اطلب إذناً من المدير.';
+            return __('notes_du_trimestre_verrouillees') . term_label($term) . __('depuis_le') . date_ar($d) . __('pour_modifier_demandez_une_autorisation');
         }
-        return 'آخر أجل لإدخال نقاط الفصل ' . term_label($term) . ': ' . date_ar($d) . '.';
+        return __('date_limite_de_saisie_des_notes') . term_label($term) . ': ' . date_ar($d) . '.';
     }
 
     /** الأساتذة (موظفون بوظيفة مدرس، غير مؤرشفين) */

@@ -22,7 +22,7 @@ final class ProfileController extends Controller
         );
         $devices = DB::all('SELECT id, selector, device, created_at, last_used_at, expires_at FROM remember_tokens
                             WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(last_used_at, created_at) DESC', [$u['id'], date('Y-m-d H:i:s')]);
-        $this->view('profile/show', ['pageTitle' => 'حسابي', 'logins' => $logins, 'devices' => $devices, 'current' => Auth::currentDevice()]);
+        $this->view('profile/show', ['pageTitle' => __('mon_compte'), 'logins' => $logins, 'devices' => $devices, 'current' => Auth::currentDevice()]);
     }
 
     /** إلغاء «تذكرني» على جهاز واحد */
@@ -39,7 +39,7 @@ final class ProfileController extends Controller
             DB::run('DELETE FROM remember_tokens WHERE id = ? AND user_id = ?', [$id, $uid]);
         }
         Audit::log('remember_revoke', 'user', $uid);
-        $this->flash('success', 'أُلغي «تذكرني» على هذا الجهاز: سيُطلب منه الدخول من جديد.');
+        $this->flash('success', __('se_souvenir_de_moi_annule_sur'));
         $this->redirect('/profile');
     }
 
@@ -50,7 +50,7 @@ final class ProfileController extends Controller
         Auth::forgetDevice();
         $n = Auth::forgetUser($uid);
         Audit::log('remember_revoke', 'user', $uid, ['all' => true]);
-        $this->flash('success', 'أُلغي «تذكرني» على كل الأجهزة' . ($n ? ' (' . $n . ')' : '') . '.');
+        $this->flash('success', __('se_souvenir_de_moi_annule_sur_2') . ($n ? ' (' . $n . ')' : '') . '.');
         $this->redirect('/profile');
     }
 
@@ -63,7 +63,7 @@ final class ProfileController extends Controller
         $hash = (string) DB::value('SELECT password_hash FROM users WHERE id = ?', [$u['id']]);
 
         if (!password_verify($current, $hash)) {
-            $this->flash('danger', 'كلمة المرور الحالية غير صحيحة.');
+            $this->flash('danger', __('mot_de_passe_actuel_incorrect'));
             $this->redirect('/profile');
         }
         if ($problem = Auth::passwordProblem($new, $u['username'])) {
@@ -71,7 +71,7 @@ final class ProfileController extends Controller
             $this->redirect('/profile');
         }
         if ($new !== $confirm) {
-            $this->flash('danger', 'تأكيد كلمة المرور غير مطابق.');
+            $this->flash('danger', __('la_confirmation_du_mot_de_passe'));
             $this->redirect('/profile');
         }
         DB::update('users', ['password_hash' => password_hash($new, PASSWORD_DEFAULT)], $u['id']);
@@ -79,7 +79,7 @@ final class ProfileController extends Controller
         Auth::forgetUser($u['id'], Auth::currentDevice()); // الأجهزة الأخرى تطلب كلمة المرور الجديدة
         Session::regenerate();
         Csrf::rotate();
-        $this->flash('success', 'تم تغيير كلمة المرور.');
+        $this->flash('success', __('mot_de_passe_modifie'));
         $this->redirect('/profile');
     }
 }

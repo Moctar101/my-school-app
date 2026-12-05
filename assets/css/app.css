@@ -551,3 +551,15 @@ progress { height: .7rem; accent-color: var(--green, #1a6b50); }
 
 /* رابط الدخول الخاص بالمدرسة */
 .login-link-url { word-break: break-all; padding: .25rem .5rem; border-radius: .375rem; background: var(--bs-tertiary-bg); }
+
+/* ---------- الواجهة الفرنسية (من اليسار لليمين) ---------- */
+@media (max-width: 991.98px) {
+  [dir="ltr"] .sidebar { transform: translateX(-100%); }
+  [dir="ltr"] body.sidebar-open .sidebar { transform: none; box-shadow: 8px 0 32px rgba(0, 0, 0, .18); }
+}
+/* أيقونات الاتجاه مرسومة للعربية (رجوع = سهم يمين): تُعكس في الفرنسية */
+[dir="ltr"] .bi-arrow-right, [dir="ltr"] .bi-arrow-left, [dir="ltr"] .bi-chevron-left, [dir="ltr"] .bi-chevron-right,
+[dir="ltr"] .bi-box-arrow-left, [dir="ltr"] .bi-box-arrow-in-left { display: inline-block; transform: scaleX(-1); }
+.lang-switch { display: inline-flex; margin: 0; }
+.lang-btn { font-size: .85rem; font-weight: 700; }
+.auth-lang { text-align: center; margin-top: .75rem; }

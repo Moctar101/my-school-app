@@ -102,6 +102,37 @@ function csrf_field(): string
     return '<input type="hidden" name="_token" value="' . e(Csrf::token()) . '">';
 }
 
+/** ترجمة: __("key") أو __("key", ['n' => 3]) لنص فيه {n} */
+function __(string $key, array $vars = []): string
+{
+    return \App\Core\Lang::get($key, $vars);
+}
+
+/** اسم الفترة/الحصة المخزّنة برمز: day · am · pm · s1..s8 */
+function period_name(string $code): string
+{
+    if (preg_match('/^s(\d{1,2})$/', $code, $m)) {
+        return __('period.session', ['n' => $m[1]]);
+    }
+    return in_array($code, ['day', 'am', 'pm'], true) ? __('period.' . $code) : $code;
+}
+
+/** رمز الفترة من نص قديم (قبل الإصدار 12): «اليوم كاملاً» ⇒ day، «الحصة 3» ⇒ s3 */
+function period_code(string $legacy): string
+{
+    $map = ['اليوم كاملاً' => 'day', 'الفترة الصباحية' => 'am', 'الفترة المسائية' => 'pm']; // i18n-data: نص قديم مخزّن
+    if (isset($map[$legacy])) {
+        return $map[$legacy];
+    }
+    return preg_match('/^الحصة\s*(\d{1,2})$/u', $legacy, $m) // i18n-data
+        ? 's' . $m[1] : $legacy;
+}
+
+function locale(): string
+{
+    return \App\Core\Lang::locale();
+}
+
 /** المستخدم الحالي */
 function user(): ?array
 {
@@ -122,19 +153,22 @@ function setting(string $key, $default = null)
 /** تنسيق المبالغ بالأوقية */
 function money($amount, bool $withCurrency = true): string
 {
-    $n = number_format((float) $amount, 0, '.', ',');
-    return $withCurrency ? $n . ' أوقية' : $n;
+    $n = num($amount);
+    return $withCurrency ? $n . __('mru') : $n;
 }
 
+/** الأرقام حسب اللغة: 1,234.5 بالعربية و 1 234,5 بالفرنسية (فاصل آلاف ضيّق غير منكسر) */
 function num($n, int $decimals = 0): string
 {
-    return number_format((float) $n, $decimals, '.', ',');
+    return locale() === 'fr'
+        ? number_format((float) $n, $decimals, ',', "\u{202F}")
+        : number_format((float) $n, $decimals, '.', ',');
 }
 
 function month_names(): array
 {
-    return [1 => 'يناير', 2 => 'فبراير', 3 => 'مارس', 4 => 'أبريل', 5 => 'مايو', 6 => 'يونيو',
-        7 => 'يوليو', 8 => 'أغسطس', 9 => 'سبتمبر', 10 => 'أكتوبر', 11 => 'نوفمبر', 12 => 'ديسمبر'];
+    return [1 => __('janvier'), 2 => __('fevrier'), 3 => __('mars'), 4 => __('avril'), 5 => __('mai'), 6 => __('juin'),
+        7 => __('juillet'), 8 => __('aout'), 9 => __('septembre'), 10 => __('octobre'), 11 => __('novembre'), 12 => __('decembre')];
 }
 
 function month_name(int $m): string
@@ -161,7 +195,7 @@ function date_ar(?string $date, bool $withTime = false): string
 
 function weekday_ar(string $date): string
 {
-    $days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    $days = [__('dimanche'), __('lundi'), __('mardi'), __('mercredi'), __('jeudi'), __('vendredi'), __('samedi')];
     return $days[(int) date('w', strtotime($date))];
 }
 
@@ -189,19 +223,19 @@ function checked(bool $cond): string
 
 function gender_label(?string $g): string
 {
-    return $g === 'female' ? 'أنثى' : 'ذكر';
+    return $g === 'female' ? __('feminin') : __('masculin');
 }
 
 function role_label(int $roleId): string
 {
-    return [1 => 'مدير', 2 => 'مراقب', 3 => 'محاسب', 4 => 'أستاذ', 9 => 'مالك المنصة'][$roleId] ?? 'غير معروف';
+    return [1 => __('directeur'), 2 => __('surveillant'), 3 => __('comptable'), 4 => __('enseignant'), 9 => __('proprietaire_de_la_plateforme')][$roleId] ?? __('inconnu');
 }
 
 function employee_role_label(?string $r): string
 {
     return [
-        'teacher' => 'مدرس', 'admin' => 'إداري', 'accountant' => 'محاسب',
-        'staff' => 'عامل', 'other' => 'أخرى',
+        'teacher' => __('enseignant_2'), 'admin' => __('administratif'), 'accountant' => __('comptable'),
+        'staff' => __('agent'), 'other' => __('autres'),
     ][$r ?? ''] ?? (string) $r;
 }
 
@@ -299,5 +333,53 @@ function primary_guardian(array $s): array
 /** اسم الفصل الدراسي (1/2/3) */
 function term_label($term): string
 {
-    return App\Models\Result::TERMS[(int) $term] ?? '';
+    return App\Models\Result::terms()[(int) $term] ?? '';
+}
+
+/** اسم تصنيف مصاريف للعرض: التصنيفات الافتراضية (أُنشئت بلغة المدير) تُعرض بلغة المستخدم، وما أضافه المدير كما هو */
+function expense_cat(?string $name): string
+{
+    static $map = null;
+    if ($map === null) {
+        $map = [];
+        foreach (\App\Models\School::EXPENSE_CATEGORIES as $k) {
+            foreach (array_keys(\App\Core\Lang::LOCALES) as $l) {
+                $map[\App\Core\Lang::get($k, [], $l)] = $k;
+            }
+        }
+    }
+    $name = (string) $name;
+    return isset($map[$name]) ? __($map[$name]) : $name;
+}
+
+/** اسم المادة بلغة الواجهة (أو لغة الكشف): الفرنسي إن وُجد، وإلا العربي */
+function subject_name(?array $s, ?string $locale = null): string
+{
+    if (!$s) {
+        return '';
+    }
+    if (($locale ?? locale()) === 'fr' && !empty($s['name_fr'])) {
+        return (string) $s['name_fr'];
+    }
+    return (string) ($s['name_ar'] ?? $s['subject_name'] ?? '');
+}
+
+/** عبارة SQL لاسم المادة بلغة الواجهة؛ $alias اسم جدول subjects في الاستعلام */
+function subject_sql(string $alias): string
+{
+    if (!preg_match('/^[a-z_]+$/', $alias)) {
+        throw new \InvalidArgumentException('alias');
+    }
+    return locale() === 'fr' ? "COALESCE(NULLIF($alias.name_fr, ''), $alias.name_ar)" : "$alias.name_ar";
+}
+
+/** اسم المدرسة بلغة الواجهة (أو لغة الوثيقة): الاسم الفرنسي من الإعدادات إن وُجد */
+function school_name(string $default = '', ?int $schoolId = null, ?string $locale = null): string
+{
+    $all = \App\Core\Settings::all($schoolId);
+    if (($locale ?? locale()) === 'fr' && trim((string) ($all['school_name_fr'] ?? '')) !== '') {
+        return (string) $all['school_name_fr'];
+    }
+    $n = (string) ($all['school_name'] ?? '');
+    return $n !== '' ? $n : $default;
 }

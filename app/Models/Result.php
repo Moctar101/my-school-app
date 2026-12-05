@@ -3,16 +3,17 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\Lang;
+
 use App\Core\DB;
 use App\Core\Settings;
 
 final class Result
 {
     /** الفصول الدراسية: الرقم المخزن في القاعدة => الاسم المعروض */
-    public const TERMS = [1 => 'الأول', 2 => 'الثاني', 3 => 'الثالث'];
+    public const TERMS = [1 => 'term.1', 2 => 'term.2', 3 => 'term.3'];
 
     /** التقييمات: الفرضان والامتحان (الأساسي: امتحان فقط) */
-    public const EVALS = ['فرض1', 'فرض2', 'امتحان'];
 
     /** رقم فصل صالح من مدخل (1..3) أو null */
     public static function term($v): ?int
@@ -22,7 +23,6 @@ final class Result
     }
 
     /** يظهر مكان القرار قبل اكتمال معدلات الفصول الثلاثة */
-    public const PENDING = 'لم يكتمل';
 
     /**
      * كشف قسم كامل لفصل: لكل تلميذ تفاصيل كل مادة والمعدل والرتبة.
@@ -67,7 +67,7 @@ final class Result
                 $subId = (int) $s['id'];
                 $e = $raw[$sid][$subId] ?? [];
                 if ($primary) {
-                    $score = $e['امتحان'] ?? ($e['اختبار'] ?? null);
+                    $score = $e[__('composition')] ?? ($e[__('examen')] ?? null);
                     $detail[$subId] = ['score' => $score, 'avg' => $score];
                     if ($score === null) {
                         $missing++;
@@ -76,15 +76,15 @@ final class Result
                     }
                     continue;
                 }
-                $devs = array_values(array_filter([$e['فرض1'] ?? null, $e['فرض2'] ?? null], static fn($v) => $v !== null));
+                $devs = array_values(array_filter([$e[__('devoir_1')] ?? null, $e[__('devoir_2')] ?? null], static fn($v) => $v !== null));
                 $dev = $devs ? array_sum($devs) / count($devs) : null;
-                $comp = $e['امتحان'] ?? null;
+                $comp = $e[__('composition')] ?? null;
                 if ($dev !== null && $comp !== null) {
                     $avg = ($dev + $comp * $w) / (1 + $w);
                 } else {
                     $avg = $comp ?? $dev;
                 }
-                $detail[$subId] = ['f1' => $e['فرض1'] ?? null, 'f2' => $e['فرض2'] ?? null, 'dev' => $dev, 'comp' => $comp,
+                $detail[$subId] = ['f1' => $e[__('devoir_1')] ?? null, 'f2' => $e[__('devoir_2')] ?? null, 'dev' => $dev, 'comp' => $comp,
                     'avg' => $avg === null ? null : round($avg, 2)];
                 if ($avg === null) {
                     $missing++;
@@ -177,13 +177,13 @@ final class Result
     {
         $w = self::termWeights();
         if (count(array_unique($w)) === 1) {
-            return 'المعدل السنوي = متوسط الفصول الثلاثة';
+            return __('moyenne_annuelle_moyenne_des_trois_trime');
         }
         $parts = [];
         foreach (array_values($w) as $i => $v) {
-            $parts[] = 'ف' . ($i + 1) . ($v == 1.0 ? '' : ' × ' . num($v, $v == (int) $v ? 0 : 1));
+            $parts[] = __('t') . ($i + 1) . ($v == 1.0 ? '' : ' × ' . num($v, $v == (int) $v ? 0 : 1));
         }
-        return 'المعدل السنوي = (' . implode(' + ', $parts) . ') ÷ ' . num(array_sum($w), array_sum($w) == (int) array_sum($w) ? 0 : 1);
+        return __('moyenne_annuelle') . implode(' + ', $parts) . ') ÷ ' . num(array_sum($w), array_sum($w) == (int) array_sum($w) ? 0 : 1);
     }
 
     /** معدلات الفصول مع إسقاط الفصول الناقصة (تنقصها مادة): لا تُحتسب في المعدل السنوي */
@@ -212,13 +212,29 @@ final class Result
         return [$avgs, $incomplete];
     }
 
-    /** القرار المخزن في التسجيل (pass/repeat) => النص المعروض */
-    public const DECISIONS = ['pass' => 'ينتقل', 'repeat' => 'يعيد'];
+    /** القرار: pass / repeat (يُخزَّن في التسجيل)، ويُعرض بـ decisionLabel() */
+    public const DECISIONS = ['pass', 'repeat'];
 
-    /** ينتقل / يعيد، أو null إن لم يكتمل المعدل السنوي */
+    /** pass / repeat، أو null إن لم يكتمل المعدل السنوي */
     public static function decision(?float $annual, float $pass): ?string
     {
-        return $annual === null ? null : ($annual >= $pass ? 'ينتقل' : 'يعيد');
+        return $annual === null ? null : ($annual >= $pass ? 'pass' : 'repeat');
+    }
+
+    /** ينتقل / يعيد (أو «لم يكتمل» إن لم يُتخذ قرار)، بلغة معيّنة اختيارياً */
+    public static function decisionLabel(?string $code, ?string $locale = null): string
+    {
+        return Lang::get(match ($code) { 'pass' => 'decision.pass', 'repeat' => 'decision.repeat', default => 'decision.pending' }, [], $locale);
+    }
+
+    /** أسماء الفصول: الأول، الثاني، الثالث */
+    public static function terms(?string $locale = null): array
+    {
+        $out = [];
+        foreach (self::TERMS as $t => $k) {
+            $out[$t] = Lang::get($k, [], $locale);
+        }
+        return $out;
     }
 
     /**
@@ -253,21 +269,21 @@ final class Result
         if ($primary) {
             $p = $avg / $scale * 100;
             return match (true) {
-                $p >= 90 => 'ممتاز',
-                $p >= 80 => 'جيد جداً',
-                $p >= 70 => 'جيد',
-                $p >= 50 => 'مقبول',
-                default => 'ضعيف',
+                $p >= 90 => __('excellent'),
+                $p >= 80 => __('tres_bien'),
+                $p >= 70 => __('bien'),
+                $p >= 50 => __('passable'),
+                default => __('insuffisant'),
             };
         }
         $p = $avg / $scale * 20;
         return match (true) {
-            $p >= 16 => 'ممتاز',
-            $p >= 14 => 'جيد جداً',
-            $p >= 12 => 'جيد',
-            $p >= 10 => 'مقبول',
-            $p >= 8 => 'ضعيف',
-            default => 'ضعيف جداً',
+            $p >= 16 => __('excellent'),
+            $p >= 14 => __('tres_bien'),
+            $p >= 12 => __('bien'),
+            $p >= 10 => __('passable'),
+            $p >= 8 => __('insuffisant'),
+            default => __('tres_insuffisant'),
         };
     }
 }

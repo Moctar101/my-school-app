@@ -54,10 +54,10 @@ final class PlatformController extends Controller
             }
         }
         $chart = ['labels' => array_map(static fn($k) => month_name((int) substr($k, 5, 2)), array_keys($signups)),
-            'series' => [['name' => 'مدارس جديدة', 'values' => array_values($signups)]]];
+            'series' => [['name' => __('nouveaux_etablissements'), 'values' => array_values($signups)]]];
 
         $this->view('platform/dashboard', [
-            'pageTitle' => 'لوحة المنصة',
+            'pageTitle' => __('tableau_de_bord_plateforme'),
             'byState'   => $byState,
             'total'     => count($schools),
             // طلبات قديمة قيد المراجعة + مدارس سُجّلت آخر 14 يوماً (تُفعَّل تلقائياً ويمكن إيقافها من هنا)
@@ -102,16 +102,16 @@ final class PlatformController extends Controller
             $rows = array_values(array_filter($rows, static fn($r) => $r['state'] === $state || ($state === 'expired' && $r['state'] === 'readonly')));
         }
         if ($this->query('export') === '1') {
-            Csv::download('schools', ['الرقم', 'المدرسة', 'المدينة', 'الهاتف', 'النوع', 'الحالة', 'صالح حتى', 'التلاميذ', 'تاريخ التسجيل'],
-                array_map(static fn($r) => [$r['id'], $r['name'], $r['city'], $r['phone'], Curriculum::STAGES[$r['stage']] ?? $r['stage'],
-                    $r['state'], Tenant::validUntil($r) ?? 'معفى', $r['students'], $r['created_at']], $rows));
+            Csv::download('schools', [__('n'), __('etablissement'), __('ville'), __('telephone'), __('type'), __('statut'), __('valide_jusqu_au'), __('eleves'), __('date_d_inscription')],
+                array_map(static fn($r) => [$r['id'], $r['name'], $r['city'], $r['phone'], Curriculum::stages()[$r['stage']] ?? $r['stage'],
+                    $r['state'], Tenant::validUntil($r) ?? __('exonere'), $r['students'], $r['created_at']], $rows));
         }
-        $this->view('platform/schools', ['pageTitle' => 'المدارس', 'rows' => $rows, 'q' => $q, 'state' => $state]);
+        $this->view('platform/schools', ['pageTitle' => __('etablissements'), 'rows' => $rows, 'q' => $q, 'state' => $state]);
     }
 
     private function school(int $id): array
     {
-        return DB::one('SELECT * FROM schools WHERE id = ?', [$id]) ?? $this->notFound('المدرسة غير موجودة.');
+        return DB::one('SELECT * FROM schools WHERE id = ?', [$id]) ?? $this->notFound(__('etablissement_introuvable'));
     }
 
     public function showSchool(int $id): void
@@ -122,9 +122,9 @@ final class PlatformController extends Controller
             'pageTitle' => $s['name'],
             's' => $s, 'state' => $this->state($s), 'daysLeft' => Tenant::daysLeft($s), 'until' => Tenant::validUntil($s),
             'stats' => [
-                'التلاميذ' => $count('students', 'AND archived_at IS NULL'), 'الأقسام' => $count('classes'),
-                'الموظفون' => $count('employees'), 'الدفعات' => $count('payments'), 'الدرجات' => $count('results'),
-                'سجلات الغياب' => $count('attendance_students'),
+                __('eleves') => $count('students', 'AND archived_at IS NULL'), __('classes') => $count('classes'),
+                __('personnel') => $count('employees'), __('table.payments') => $count('payments'), __('notes') => $count('results'),
+                __('stats.absence_records') => $count('attendance_students'),
             ],
             'users' => DB::all('SELECT id, username, full_name, role_id, is_active, is_tester, last_login_at FROM users WHERE school_id = ? ORDER BY role_id', [$id]),
             'subs' => DB::all('SELECT sb.*, u.full_name AS by_name FROM subscriptions sb LEFT JOIN users u ON u.id = sb.created_by WHERE sb.school_id = ? ORDER BY sb.id DESC', [$id]),
@@ -143,7 +143,7 @@ final class PlatformController extends Controller
         if (!$existed) {
             Audit::log('create', 'school', $id, ['demo' => true], $id);
         }
-        $this->flash('success', $existed ? 'مدرسة العرض موجودة مسبقاً.' : 'أُنشئت مدرسة العرض: 6 أقسام و150 تلميذاً.');
+        $this->flash('success', $existed ? __('l_etablissement_de_demonstration_existe') : __('etablissement_de_demonstration_cree_6_cl'));
         $this->redirect('/platform/schools/' . $id);
     }
 
@@ -152,13 +152,13 @@ final class PlatformController extends Controller
     {
         $s = $this->school($id);
         if (!(int) $s['is_demo']) {
-            $this->flash('danger', 'إعادة التعيين متاحة لمدرسة العرض فقط.');
+            $this->flash('danger', __('la_reinitialisation_n_est_possible_que'));
             $this->redirect('/platform/schools/' . $id);
         }
         @set_time_limit(60);
         \App\Models\Demo::reset($id);
         Audit::log('update', 'school', $id, ['demo_reset' => true], $id);
-        $this->flash('success', 'أُعيدت مدرسة العرض إلى حالتها الأولى.');
+        $this->flash('success', __('l_etablissement_de_demonstration_a_ete'));
         $this->redirect('/platform/schools/' . $id);
     }
 
@@ -171,7 +171,7 @@ final class PlatformController extends Controller
             'notes' => 'nullable|string|max:2000', 'code' => 'required|school_code',
         ]);
         if (!$err && (int) DB::value('SELECT COUNT(*) FROM schools WHERE code = ? AND id <> ?', [$d['code'], $id]) > 0) {
-            $err['code'] = 'رمز المدرسة مستعمل لمدرسة أخرى.';
+            $err['code'] = __('ce_code_est_deja_utilise_par');
         }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
@@ -181,7 +181,7 @@ final class PlatformController extends Controller
             [$d['code'], $d['name'], $d['name_fr'], $d['city'], $d['phone'], $d['email'], $d['stage'], $d['notes'], $id]);
         Settings::set('school_name', (string) $d['name'], $id);
         Audit::log('update', 'school', $id, ['name' => $d['name']], $id);
-        $this->flash('success', 'تم حفظ بيانات المدرسة.');
+        $this->flash('success', __('donnees_de_l_etablissement_enregistrees'));
         $this->redirect('/platform/schools/' . $id);
     }
 
@@ -191,7 +191,7 @@ final class PlatformController extends Controller
         $trial = $s['trial_ends'] ?: date('Y-m-d', strtotime('+' . (int) Settings::platform('trial_days', 14) . ' days'));
         DB::run("UPDATE schools SET status = 'active', activated_at = COALESCE(activated_at, ?), trial_ends = ? WHERE id = ?", [date('Y-m-d H:i:s'), $trial, $id]);
         Audit::log('activate', 'school', $id, ['trial_ends' => $trial], $id);
-        $this->flash('success', 'فُعّلت المدرسة «' . $s['name'] . '». الفترة التجريبية حتى ' . $trial . '.');
+        $this->flash('success', __('etablissement_active') . $s['name'] . __('periode_d_essai_jusqu_au') . $trial . '.');
         $this->back('/platform/schools/' . $id);
     }
 
@@ -200,7 +200,7 @@ final class PlatformController extends Controller
         $s = $this->school($id);
         DB::run("UPDATE schools SET status = 'suspended' WHERE id = ?", [$id]);
         Audit::log('suspend', 'school', $id, ['reason' => mb_substr((string) ($_POST['reason'] ?? ''), 0, 200)], $id);
-        $this->flash('success', 'أوقفت المدرسة «' . $s['name'] . '». بياناتها محفوظة ويمكن إعادة تفعيلها.');
+        $this->flash('success', __('etablissement_suspendu') . $s['name'] . __('ses_donnees_sont_conservees_et_il'));
         $this->back('/platform/schools/' . $id);
     }
 
@@ -210,7 +210,7 @@ final class PlatformController extends Controller
         $new = (int) $s['is_exempt'] === 1 ? 0 : 1;
         DB::run('UPDATE schools SET is_exempt = ? WHERE id = ?', [$new, $id]);
         Audit::log('subscription', 'school', $id, ['exempt' => $new], $id);
-        $this->flash('success', $new ? 'المدرسة معفاة من الاشتراك.' : 'أُلغي الإعفاء.');
+        $this->flash('success', $new ? __('l_etablissement_est_exonere_d_abonnement') : __('exoneration_annulee'));
         $this->redirect('/platform/schools/' . $id);
     }
 
@@ -223,7 +223,7 @@ final class PlatformController extends Controller
             'method' => 'nullable|string|max:40', 'note' => 'nullable|string|max:255',
         ]);
         if (!$err && $d['until'] < today()) {
-            $err['until'] = 'تاريخ الانتهاء في الماضي.';
+            $err['until'] = __('la_date_de_fin_est_dans');
         }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
@@ -235,7 +235,7 @@ final class PlatformController extends Controller
         DB::run("UPDATE schools SET paid_until = ?, status = CASE WHEN status = 'pending' THEN 'active' ELSE status END,
                  activated_at = COALESCE(activated_at, ?) WHERE id = ?", [$d['until'], date('Y-m-d H:i:s'), $id]);
         Audit::log('subscription', 'school', $id, ['amount' => $d['amount'], 'until' => $d['until']], $id);
-        $this->flash('success', 'سُجّل الاشتراك. المدرسة صالحة حتى ' . $d['until'] . '.');
+        $this->flash('success', __('abonnement_enregistre_l_etablissement_es') . $d['until'] . '.');
         $this->redirect('/platform/schools/' . $id);
     }
 
@@ -246,7 +246,7 @@ final class PlatformController extends Controller
         $last = DB::value('SELECT MAX(period_to) FROM subscriptions WHERE school_id = ?', [(int) $sub['school_id']]);
         DB::run('UPDATE schools SET paid_until = ? WHERE id = ?', [$last ?: null, (int) $sub['school_id']]);
         Audit::log('delete', 'school', (int) $sub['school_id'], ['subscription' => $id, 'amount' => $sub['amount']], (int) $sub['school_id']);
-        $this->flash('success', 'حُذفت دفعة الاشتراك وأُعيد حساب تاريخ الصلاحية.');
+        $this->flash('success', __('paiement_d_abonnement_supprime_et_date'));
         $this->redirect('/platform/schools/' . $sub['school_id']);
     }
 
@@ -263,7 +263,7 @@ final class PlatformController extends Controller
         DB::run('UPDATE users SET password_hash = ?, is_active = 1 WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), $userId]);
         DB::run('DELETE FROM login_attempts WHERE username = ?', [$u['username']]);
         Audit::log('password_change', 'user', $userId, ['by_owner' => true], $u['school_id']);
-        $this->flash('success', "كلمة المرور الجديدة لـ «{$u['username']}»: {$pw}\nسلّمها لصاحب الحساب واطلب منه تغييرها من «حسابي».");
+        $this->flash('success', __('msg.new_password', ['user' => $u['username'], 'pw' => $pw]));
         $this->back('/platform/users');
     }
 
@@ -271,14 +271,14 @@ final class PlatformController extends Controller
     {
         $u = DB::one('SELECT * FROM users WHERE id = ?', [$userId]) ?? $this->notFound();
         if ($userId === Auth::id()) {
-            $this->flash('danger', 'لا يمكنك تعطيل حسابك.');
+            $this->flash('danger', __('vous_ne_pouvez_pas_desactiver_votre'));
             $this->back('/platform/users');
         }
         $field = ($_POST['field'] ?? '') === 'is_tester' ? 'is_tester' : 'is_active';
         $new = (int) $u[$field] === 1 ? 0 : 1;
         DB::run("UPDATE users SET $field = ? WHERE id = ?", [$new, $userId]);
         Audit::log('update', 'user', $userId, [$field => $new], $u['school_id']);
-        $this->flash('success', 'تم التحديث.');
+        $this->flash('success', __('mis_a_jour'));
         $this->back('/platform/users');
     }
 
@@ -290,7 +290,7 @@ final class PlatformController extends Controller
         $_SESSION['impersonate'] = $id;
         Tenant::reset();
         Audit::log('impersonate', 'school', $id, ['school' => $s['name']], $id);
-        $this->flash('info', 'أنت الآن داخل «' . $s['name'] . '» بصلاحيات المدير. كل ما تفعله يُسجَّل باسمك.');
+        $this->flash('info', __('vous_etes_maintenant_dans') . $s['name'] . __('avec_les_droits_de_directeur_toutes'));
         $this->redirect('/');
     }
 
@@ -308,11 +308,11 @@ final class PlatformController extends Controller
     {
         $s = $this->school($id);
         if (!(int) $s['is_demo'] && (int) DB::value('SELECT COUNT(*) FROM students WHERE school_id = ?', [$id]) > 0) {
-            $this->flash('danger', 'المدرسة تحتوي تلاميذ؛ أوقفها بدلاً من حذفها.');
+            $this->flash('danger', __('l_etablissement_contient_des_eleves_susp'));
             $this->redirect('/platform/schools/' . $id);
         }
         if (($_POST['confirm_name'] ?? '') !== $s['name']) {
-            $this->flash('danger', 'اكتب اسم المدرسة كما هو لتأكيد الحذف.');
+            $this->flash('danger', __('saisissez_le_nom_exact_de_l'));
             $this->redirect('/platform/schools/' . $id);
         }
         DB::transaction(static function () use ($id) {
@@ -320,7 +320,7 @@ final class PlatformController extends Controller
             DB::run('DELETE FROM schools WHERE id = ?', [$id]);   // الاشتراكات تُحذف معها (ON DELETE CASCADE)
         });
         Audit::log('delete', 'school', $id, ['name' => $s['name']], null);
-        $this->flash('success', 'حُذفت المدرسة «' . $s['name'] . '».');
+        $this->flash('success', __('etablissement_supprime') . $s['name'] . '».');
         $this->redirect('/platform/schools');
     }
 
@@ -337,10 +337,10 @@ final class PlatformController extends Controller
             [$from, $to]
         );
         if ($this->query('export') === '1') {
-            Csv::download('subscriptions', ['التاريخ', 'المدرسة', 'المبلغ', 'من', 'إلى', 'الطريقة', 'ملاحظة'],
+            Csv::download('subscriptions', [__('date'), __('etablissement'), __('montant'), __('du'), __('au'), __('mode'), __('remarque')],
                 array_map(static fn($r) => [$r['paid_at'], $r['school_name'], $r['amount'], $r['period_from'], $r['period_to'], $r['method'], $r['note']], $rows));
         }
-        $this->view('platform/subscriptions', ['pageTitle' => 'الاشتراكات', 'rows' => $rows, 'from' => $from, 'to' => $to,
+        $this->view('platform/subscriptions', ['pageTitle' => __('abonnements'), 'rows' => $rows, 'from' => $from, 'to' => $to,
             'total' => array_sum(array_map(static fn($r) => (float) $r['amount'], $rows))]);
     }
 
@@ -361,7 +361,7 @@ final class PlatformController extends Controller
         }
         $pg = new Paginator((int) DB::value("SELECT COUNT(*) FROM users u LEFT JOIN schools s ON s.id = u.school_id WHERE $w", $p), 40);
         $this->view('platform/users', [
-            'pageTitle' => 'كل المستخدمين', 'q' => $q, 'pg' => $pg,
+            'pageTitle' => __('tous_les_utilisateurs'), 'q' => $q, 'pg' => $pg,
             'rows' => DB::all("SELECT u.id, u.username, u.full_name, u.role_id, u.is_active, u.is_tester, u.last_login_at, u.school_id, s.name AS school_name
                                FROM users u LEFT JOIN schools s ON s.id = u.school_id WHERE $w ORDER BY u.role_id = 9 DESC, u.id DESC LIMIT ? OFFSET ?",
                 [...$p, $pg->perPage, $pg->offset()]),
@@ -373,7 +373,7 @@ final class PlatformController extends Controller
     {
         [$d, $err] = Validator::make($_POST, ['username' => 'required|username', 'full_name' => 'required|string|max:150', 'password' => 'required|string']);
         if (!$err && (int) DB::value('SELECT COUNT(*) FROM users WHERE username = ?', [$d['username']]) > 0) {
-            $err['username'] = 'اسم المستخدم مستعمل.';
+            $err['username'] = __('nom_d_utilisateur_deja_utilise');
         }
         if (!$err && ($p = Auth::passwordProblem((string) $d['password'], (string) $d['username']))) {
             $err['password'] = $p;
@@ -385,7 +385,7 @@ final class PlatformController extends Controller
         $id = DB::insert('users', ['school_id' => null, 'username' => $d['username'], 'full_name' => $d['full_name'], 'role_id' => Auth::OWNER,
             'password_hash' => password_hash((string) $d['password'], PASSWORD_DEFAULT), 'is_active' => 1]);
         Audit::log('create', 'user', $id, ['owner' => true], null);
-        $this->flash('success', 'أضيف حساب مشرف المنصة.');
+        $this->flash('success', __('compte_administrateur_de_la_plateforme_a'));
         $this->redirect('/platform/users');
     }
 
@@ -394,7 +394,7 @@ final class PlatformController extends Controller
     // =====================================================================
     public function settings(): void
     {
-        $this->view('platform/settings', ['pageTitle' => 'إعدادات المنصة', 's' => Settings::all(0)]);
+        $this->view('platform/settings', ['pageTitle' => __('parametres_de_la_plateforme'), 's' => Settings::all(0)]);
     }
 
     public function saveSettings(): void
@@ -423,7 +423,7 @@ final class PlatformController extends Controller
             Settings::set('logo_file', $logo, 0);
         }
         Audit::log('settings', 'platform', null, ['maintenance' => !empty($_POST['maintenance'])], null);
-        $this->flash('success', 'حُفظت إعدادات المنصة.');
+        $this->flash('success', __('parametres_de_la_plateforme_enregistres'));
         $this->redirect('/platform/settings');
     }
 
@@ -475,7 +475,7 @@ final class PlatformController extends Controller
         if ($kind === 'errors') {
             $entries = array_values(array_filter($entries, static fn($e) => $e['ref'] !== ''));
         }
-        $this->view('platform/logs', ['pageTitle' => 'الأخطاء والسجل', 'entries' => array_slice($entries, 0, 200), 'kind' => $kind,
+        $this->view('platform/logs', ['pageTitle' => __('erreurs_et_journaux'), 'entries' => array_slice($entries, 0, 200), 'kind' => $kind,
             'files' => array_map(static fn($f) => ['name' => basename($f), 'size' => filesize($f)], $this->logFiles())]);
     }
 
@@ -485,14 +485,14 @@ final class PlatformController extends Controller
             @unlink($f);
         }
         Audit::log('delete', 'platform', null, ['logs' => 'cleared'], null);
-        $this->flash('success', 'مُسحت ملفات السجل.');
+        $this->flash('success', __('fichiers_journaux_effaces'));
         $this->redirect('/platform/logs');
     }
 
     public function audit(): void
     {
         $schoolId = $this->queryInt('school_id');
-        $action = array_key_exists((string) $this->query('action'), Audit::LABELS) ? $this->query('action') : '';
+        $action = array_key_exists((string) $this->query('action'), Audit::labels()) ? $this->query('action') : '';
         $w = ['1=1'];
         $p = [];
         if ($schoolId) {
@@ -506,7 +506,7 @@ final class PlatformController extends Controller
         $where = implode(' AND ', $w);
         $pg = new Paginator((int) DB::value("SELECT COUNT(*) FROM audit_log a WHERE $where", $p), 50);
         $this->view('platform/audit', [
-            'pageTitle' => 'سجل النشاط العام', 'pg' => $pg, 'schoolId' => $schoolId, 'action' => $action,
+            'pageTitle' => __('journal_d_activite_global'), 'pg' => $pg, 'schoolId' => $schoolId, 'action' => $action,
             'schools' => DB::all('SELECT id, name FROM schools ORDER BY name'),
             'rows' => DB::all("SELECT a.*, u.full_name, u.username, s.name AS school_name FROM audit_log a
                                LEFT JOIN users u ON u.id = a.user_id LEFT JOIN schools s ON s.id = a.school_id

@@ -157,7 +157,7 @@ foreach ([1, 2] as $school) {
             $id = (int) $row['student']['id'];
             $ea = $annualExp[$id];
             check(($row['avg'] === null) === ($ea === null) && abs((float) $row['avg'] - (float) $ea) < 0.006, "$label سنوي تلميذ $id {$row['avg']} ≠ " . var_export($ea, true));
-            check($row['decision'] === ($ea === null ? null : ($ea >= $an['pass'] ? 'ينتقل' : 'يعيد')), "$label قرار تلميذ $id");
+            check($row['decision'] === ($ea === null ? null : ($ea >= $an['pass'] ? 'pass' : 'repeat')), "$label قرار تلميذ $id");
             check($row['rank'] === rankOf($ea, $pool), "$label رتبة سنوية تلميذ $id");
             $decided += ($row['decision'] !== null && in_array($id, $seeded, true)) ? 1 : 0;
         }
