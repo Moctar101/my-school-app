@@ -17,19 +17,25 @@ foreach ($existing as $ex) { $filled += count($ex); }
 </div>
 
 <form class="filters" method="get" action="<?= e(url($action)) ?>">
+  <?php if (!empty($teacher)): ?>
+  <select name="a" class="form-select" data-autosubmit aria-label="القسم والمادة">
+    <?php foreach ($mine as $m): ?><option value="<?= (int) $m['id'] ?>"<?= selected($m['id'], $assign['id'] ?? '') ?>><?= e($m['class_name'] . ' — ' . $m['subject_name']) ?></option><?php endforeach; ?>
+  </select>
+  <?php else: ?>
   <select name="class_id" class="form-select" data-autosubmit aria-label="القسم">
     <?php foreach ($classes as $c): ?><option value="<?= (int) $c['id'] ?>"<?= selected($c['id'], $class['id'] ?? '') ?>><?= e($c['name']) ?></option><?php endforeach; ?>
   </select>
   <select name="subject_id" class="form-select" data-autosubmit aria-label="المادة">
     <?php foreach ($plan as $s): ?><option value="<?= (int) $s['id'] ?>"<?= selected($s['id'], $subject['id'] ?? '') ?>><?= e($s['name_ar']) ?></option><?php endforeach; ?>
   </select>
+  <?php endif; ?>
   <select name="term" class="form-select" data-autosubmit aria-label="الفصل">
     <?php foreach ($terms as $t => $tl): ?><option value="<?= (int) $t ?>"<?= selected($t, $term) ?>>الفصل <?= e($tl) ?></option><?php endforeach; ?>
   </select>
 </form>
 
 <?php if (!$class): ?>
-  <?php App\Core\View::partial('empty', ['icon' => 'bi-grid-3x3-gap', 'title' => 'لا أقسام']) ?>
+  <?php App\Core\View::partial('empty', ['icon' => 'bi-grid-3x3-gap', 'title' => !empty($teacher) ? 'لا إسنادات لك بعد' : 'لا أقسام', 'text' => !empty($teacher) ? 'يسند لك المدير أقسامك ومواد كل قسم.' : '']) ?>
 <?php elseif (!$plan || !$subject): ?>
   <?php App\Core\View::partial('empty', ['icon' => 'bi-journal-bookmark', 'title' => 'لا مواد لهذا القسم']) ?>
 <?php elseif (!$students): ?>
@@ -90,7 +96,7 @@ foreach ($existing as $ex) { $filled += count($ex); }
     <?php if (!$locked): ?>
     <div class="d-flex gap-2">
       <button type="submit" class="btn btn-outline-primary">حفظ</button>
-      <button type="submit" name="next" value="1" class="btn btn-primary">حفظ والمادة التالية <i class="bi bi-arrow-left"></i></button>
+      <button type="submit" name="next" value="1" class="btn btn-primary"><?= !empty($teacher) ? 'حفظ والتالي' : 'حفظ والمادة التالية' ?> <i class="bi bi-arrow-left"></i></button>
     </div>
     <?php endif; ?>
   </div>

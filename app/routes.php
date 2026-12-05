@@ -1,7 +1,8 @@
 <?php
 /**
  * جدول المسارات والصلاحيات.
- * أدوار المدرسة: 1 = مدير، 2 = مراقب، 3 = محاسب — ومالك المنصة: 9
+ * أدوار المدرسة: 1 = مدير، 2 = مراقب، 3 = محاسب، 4 = أستاذ — ومالك المنصة: 9
+ * الأستاذ لا يصل إلا إلى مسارات TEACHER (أي مسار آخر = 403).
  * أي مسار غير موجود هنا لا يمكن الوصول إليه.
  *
  * @var App\Core\Router $router
@@ -14,6 +15,7 @@ use App\Core\Router;
 const ADMIN = [1];
 const STAFF = [1, 2];          // المدير + المراقب
 const FINANCE = [1, 3];        // المدير + المحاسب
+const TEACHER = [4];
 const ALL = Router::ANY;
 const OWNER = Router::OWNER;
 
@@ -37,7 +39,7 @@ $router->get('/accountant', [C\PaymentController::class, 'legacy'], FINANCE);
 $router->get('/accountant/payments', [C\PaymentController::class, 'legacy'], FINANCE);
 
 // ---------------- المدرسة ----------------
-$router->get('/', [C\DashboardController::class, 'index'], ALL);
+$router->get('/', [C\DashboardController::class, 'index'], [1, 2, 3, 4]);   // الأستاذ يُوجَّه إلى مساحته
 $router->get('/subscription', [C\SubscriptionController::class, 'show'], ALL);
 
 // التلاميذ
@@ -146,6 +148,19 @@ $router->post('/users/{id}/delete', [C\UserController::class, 'destroy'], ADMIN)
 $router->get('/settings', [C\SettingsController::class, 'index'], ADMIN);
 $router->post('/settings', [C\SettingsController::class, 'update'], ADMIN);
 $router->get('/audit', [C\AuditController::class, 'index'], ADMIN);
+
+// الأساتذة: الإسناد وقفل النقاط (المدير)
+$router->get('/teachers', [C\AssignmentController::class, 'index'], ADMIN);
+$router->post('/teachers/assign', [C\AssignmentController::class, 'save'], ADMIN);
+$router->post('/teachers/locks', [C\AssignmentController::class, 'locks'], ADMIN);
+$router->post('/teachers/assignments/{id}/unlock', [C\AssignmentController::class, 'unlock'], ADMIN);
+
+// مساحة الأستاذ
+$router->get('/teacher', [C\TeacherController::class, 'home'], TEACHER);
+$router->get('/teacher/attendance', [C\TeacherController::class, 'attendance'], TEACHER);
+$router->post('/teacher/attendance', [C\TeacherController::class, 'saveAttendance'], TEACHER);
+$router->get('/teacher/grades', [C\TeacherController::class, 'grades'], TEACHER);
+$router->post('/teacher/grades', [C\TeacherController::class, 'saveGrades'], TEACHER);
 
 // ---------------- لوحة مالك المنصة ----------------
 $router->get('/platform', [C\PlatformController::class, 'dashboard'], OWNER);

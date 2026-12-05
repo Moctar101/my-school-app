@@ -525,3 +525,12 @@ code { font-size: max(.75rem, .875em); }
 @media (max-width: 575.98px) { .map-grid { grid-template-columns: 1fr; } }
 progress { height: .7rem; accent-color: var(--green, #1a6b50); }
 .img-note:empty { display: none; }
+
+/* ---------- مساحة الأستاذ ---------- */
+.teacher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .9rem; }
+.teacher-card h2 { display: flex; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+.teacher-subjects { list-style: none; margin: 0; padding: 0; }
+.teacher-subjects li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .55rem 0; border-top: 1px solid var(--line); }
+.absentees ul li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .5rem 0; border-top: 1px solid var(--line); }
+.filters select[name="a"] { flex: 1 1 100%; max-width: none; }
+@media (min-width: 768px) { .filters select[name="a"] { flex: 2 1 320px; } }

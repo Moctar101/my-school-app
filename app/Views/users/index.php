@@ -2,13 +2,13 @@
 <div class="page-head">
   <div>
     <h1>المستخدمون</h1>
-    <p>المدير: كل الصلاحيات · المراقب: التلاميذ والغياب والنتائج والموظفون · المحاسب: الرسوم والمصاريف والرواتب.</p>
+    <p>المدير: كل الصلاحيات · المراقب: التلاميذ والغياب والنتائج والموظفون · المحاسب: الرسوم والمصاريف والرواتب · الأستاذ: غياب حصصه ودرجات مواده فقط.</p>
     <?php $code = (string) (App\Core\Tenant::school()['code'] ?? ''); ?>
     <p class="small">رمز المدرسة للدخول: <b class="num ltr"><?= e($code) ?></b> · رابط الدخول المباشر: <span class="num ltr"><?= e(url('/login', ['school' => $code])) ?></span></p>
   </div>
   <div class="page-actions">
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal"
-            data-fill="<?= json_attr(['_action' => url('/users'), '_title' => 'حساب جديد', 'role_id' => 2, 'is_active' => 1, '_new' => 1]) ?>"><i class="bi bi-person-plus"></i> حساب جديد</button>
+            data-fill="<?= json_attr(['_action' => url('/users'), '_title' => 'حساب جديد', 'role_id' => 2, 'employee_id' => '', 'is_active' => 1, '_new' => 1]) ?>"><i class="bi bi-person-plus"></i> حساب جديد</button>
   </div>
 </div>
 
@@ -20,12 +20,12 @@
       <tr class="<?= (int) $u['is_active'] ? '' : 'row-muted' ?>">
         <td data-label="الاسم"><strong><?= e($u['full_name']) ?></strong><?= (int) $u['id'] === $me ? ' <span class="chip">أنت</span>' : '' ?></td>
         <td data-label="اسم الدخول" dir="ltr" class="text-start num"><?= e($u['username']) ?></td>
-        <td data-label="الدور"><?= e(role_label((int) $u['role_id'])) ?></td>
+        <td data-label="الدور"><?= e(role_label((int) $u['role_id'])) ?><?= $u['employee_name'] ? ' <small class="text-muted">(' . e($u['employee_name']) . ')</small>' : '' ?></td>
         <td data-label="آخر دخول"><?= $u['last_login_at'] ? e(date_ar($u['last_login_at'], true)) : '—' ?></td>
         <td data-label="الحالة"><span class="chip <?= (int) $u['is_active'] ? 'chip-good' : 'chip-muted' ?>"><?= (int) $u['is_active'] ? 'مفعّل' : 'معطّل' ?></span></td>
         <td class="text-end actions">
           <button class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#userModal" title="تعديل"
-                  data-fill="<?= json_attr(['_action' => url('/users/' . $u['id']), '_title' => 'تعديل الحساب', 'username' => $u['username'], 'full_name' => $u['full_name'], 'role_id' => (int) $u['role_id'], 'is_active' => (int) $u['is_active']]) ?>"><i class="bi bi-pencil"></i><span class="d-md-none"> تعديل</span></button>
+                  data-fill="<?= json_attr(['_action' => url('/users/' . $u['id']), '_title' => 'تعديل الحساب', 'username' => $u['username'], 'full_name' => $u['full_name'], 'role_id' => (int) $u['role_id'], 'employee_id' => (int) $u['employee_id'] ?: '', 'is_active' => (int) $u['is_active']]) ?>"><i class="bi bi-pencil"></i><span class="d-md-none"> تعديل</span></button>
           <?php if ((int) $u['id'] !== $me): ?>
             <form method="post" action="<?= e(url('/users/' . $u['id'] . '/delete')) ?>" class="d-inline" data-confirm="حذف حساب «<?= e($u['username']) ?>»؟ يُفضّل تعطيله بدل حذفه."><?= csrf_field() ?><button class="btn btn-sm btn-light text-danger" title="حذف"><i class="bi bi-trash"></i></button></form>
           <?php endif; ?>
@@ -44,7 +44,12 @@
       <div class="row g-3">
         <div class="col-12"><label class="form-label">الاسم الكامل</label><input class="form-control" name="full_name" required maxlength="150"></div>
         <div class="col-6"><label class="form-label">اسم الدخول</label><input class="form-control" name="username" required dir="ltr" pattern="[A-Za-z0-9_.\-]{3,50}" autocomplete="off"></div>
-        <div class="col-6"><label class="form-label">الدور</label><select class="form-select" name="role_id"><option value="1">مدير</option><option value="2">مراقب</option><option value="3">محاسب</option></select></div>
+        <div class="col-6"><label class="form-label">الدور</label><select class="form-select" name="role_id"><option value="1">مدير</option><option value="2">مراقب</option><option value="3">محاسب</option><option value="4">أستاذ</option></select></div>
+        <div class="col-12"><label class="form-label">ملف الأستاذ <small class="text-body-secondary">(لدور «أستاذ» فقط)</small></label>
+          <select class="form-select" name="employee_id"><option value="">—</option>
+            <?php foreach ($teachers as $t): ?><option value="<?= (int) $t['id'] ?>"><?= e($t['full_name']) ?><?= $t['username'] ? ' (له حساب)' : '' ?></option><?php endforeach; ?>
+          </select>
+          <div class="form-text">أضف الأستاذ أولاً في «الموظفون» بوظيفة «مدرس»، ثم أسند له مواده من «الأساتذة والإسناد».</div></div>
         <div class="col-12">
           <label class="form-label">كلمة المرور <small class="text-body-secondary" data-only-edit>(اتركها فارغة للإبقاء على الحالية)</small></label>
           <div class="input-group">

@@ -19,6 +19,16 @@ if (App\Core\Auth::isOwner() && !App\Core\Tenant::impersonating()) {
         ]],
     ];
 }
+if ((int) (user()['role_id'] ?? 0) === 4) {
+    return [
+        ['group' => null, 'items' => [
+            ['/teacher', 'bi-house-door', 'مساحتي', [4]],
+            ['/teacher/attendance', 'bi-calendar2-check', 'غياب الحصة', [4]],
+            ['/teacher/grades', 'bi-pencil-square', 'الدرجات', [4]],
+            ['/profile', 'bi-person-gear', 'حسابي', [4]],
+        ]],
+    ];
+}
 return [
     ['group' => null, 'items' => [
         ['/', 'bi-house-door', 'الرئيسية', [1, 2, 3]],
@@ -49,6 +59,7 @@ return [
     ]],
     ['group' => 'الإدارة', 'items' => [
         ['/employees', 'bi-person-badge', 'الموظفون', $staff],
+        ['/teachers', 'bi-easel', 'الأساتذة والإسناد', [1]],
         ['/users', 'bi-shield-lock', 'المستخدمون', [1]],
         ['/settings', 'bi-gear', 'الإعدادات', [1]],
         ['/subscription', 'bi-credit-card', 'الاشتراك', [1]],

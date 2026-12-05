@@ -159,6 +159,16 @@ final class Demo
             }
         }
         self::bulk('teacher_assignments', ['school_id', 'employee_id', 'class_id', 'subject_id'], $assign);
+        // حسابات الأساتذة: prof1، prof2، ... بكلمة مرور العرض نفسها
+        $n = 0;
+        foreach (array_values(array_unique(array_column($assign, 1))) as $empId) {
+            $n++;
+            DB::insert('users', ['school_id' => $id, 'username' => 'prof' . $n, 'role_id' => 4, 'employee_id' => $empId, 'password_hash' => $hash,
+                'full_name' => (string) DB::value('SELECT full_name FROM employees WHERE id = ?', [$empId])]);
+        }
+        // قفل النقاط: الفصل الأول مقفل منذ شهر، والثاني مفتوح لعشرين يوماً
+        Settings::set('grade_lock_1', date('Y-m-d', strtotime('-30 days')), $id);
+        Settings::set('grade_lock_2', date('Y-m-d', strtotime('+20 days')), $id);
         foreach ([['الحسين ولد سيدي', 'admin', 35000], ['أم كلثوم بنت محمد', 'accountant', 28000], ['بلال ولد أحمد', 'staff', 15000]] as [$n, $r, $sal]) {
             DB::insert('employees', ['school_id' => $id, 'full_name' => $n, 'phone' => self::phone(), 'role' => $r,
                 'salary_type' => 'monthly', 'salary_amount' => $sal, 'hire_date' => ($start - 3) . '-09-15']);

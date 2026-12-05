@@ -24,6 +24,7 @@ Session::forget('_old');
 
 // أهم 4 روابط لشريط الهاتف حسب الدور
 $mobile = $ownerMode ? [['/platform', 'bi-speedometer2', 'اللوحة'], ['/platform/schools', 'bi-buildings', 'المدارس'], ['/platform/subscriptions', 'bi-credit-card', 'الاشتراكات'], ['/platform/logs', 'bi-bug', 'الأخطاء']] : match ($u['role_id'] ?? 0) {
+    4 => [['/teacher', 'bi-house-door', 'مساحتي'], ['/teacher/attendance', 'bi-calendar2-check', 'الغياب'], ['/teacher/grades', 'bi-pencil-square', 'الدرجات'], ['/profile', 'bi-person-gear', 'حسابي']],
     3 => [['/', 'bi-house-door', 'الرئيسية'], ['/payments', 'bi-cash-coin', 'الرسوم'], ['/payments/create', 'bi-plus-circle', 'دفعة'], ['/expenses', 'bi-wallet2', 'المصاريف']],
     2 => [['/', 'bi-house-door', 'الرئيسية'], ['/students', 'bi-people', 'التلاميذ'], ['/attendance/roll', 'bi-calendar2-check', 'الغياب'], ['/results/entry', 'bi-pencil-square', 'الدرجات']],
     default => [['/', 'bi-house-door', 'الرئيسية'], ['/students', 'bi-people', 'التلاميذ'], ['/payments', 'bi-cash-coin', 'الرسوم'], ['/attendance/roll', 'bi-calendar2-check', 'الغياب']],
@@ -105,7 +106,7 @@ $mobile = $ownerMode ? [['/platform', 'bi-speedometer2', 'اللوحة'], ['/pla
     <?php if (!$ownerMode && $school && App\Core\Tenant::readOnly()): ?>
       <div class="alert alert-danger readonly-bar" role="status"><i class="bi bi-lock"></i>
         <b>انتهى اشتراك المدرسة.</b> الحساب في وضع <b>القراءة والطباعة والتصدير فقط</b> حتى <b><?= e(date_ar(App\Core\Tenant::lockDate($school))) ?></b>، ثم يُقفل حتى التجديد. بياناتكم محفوظة كاملة.
-        <a href="<?= e(url('/subscription')) ?>">تجديد الاشتراك</a></div>
+        <?php if (can([1, 2, 3])): ?><a href="<?= e(url('/subscription')) ?>">تجديد الاشتراك</a><?php endif; ?></div>
     <?php elseif (!$ownerMode && $daysLeft !== null && $daysLeft <= 7 && can([1])): ?>
       <div class="alert alert-warning" role="status"><i class="bi bi-hourglass-split"></i>
         <?= $daysLeft > 0 ? 'ينتهي اشتراك المدرسة بعد ' . (int) $daysLeft . ' يوم.' : 'ينتهي اشتراك المدرسة اليوم.' ?>

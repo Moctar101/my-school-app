@@ -16,8 +16,10 @@ final class UserController extends Controller
     {
         $this->view('users/index', [
             'pageTitle' => 'المستخدمون',
-            'users' => DB::all('SELECT id, username, full_name, role_id, is_active, last_login_at, created_at FROM users
-                                WHERE school_id = ? ORDER BY role_id, full_name', [sid()]),
+            'users' => DB::all('SELECT u.id, u.username, u.full_name, u.role_id, u.employee_id, u.is_active, u.last_login_at, u.created_at, e.full_name AS employee_name
+                                FROM users u LEFT JOIN employees e ON e.id = u.employee_id
+                                WHERE u.school_id = ? ORDER BY u.role_id, u.full_name', [sid()]),
+            'teachers' => \App\Models\Teacher::staff(),
         ]);
     }
 
@@ -37,12 +39,32 @@ final class UserController extends Controller
         return (int) DB::value('SELECT COUNT(*) FROM users WHERE school_id = ? AND username = ? AND id <> ?', [sid(), $username, $exceptId]) > 0;
     }
 
+    /**
+     * حساب الأستاذ مرتبط بملفه في الموظفين (مدرس غير مؤرشف، وحساب واحد لكل ملف).
+     * @return array{0:?int,1:?string} [employee_id، رسالة الخطأ]
+     */
+    private function employeeFor(int $roleId, int $exceptUserId = 0): array
+    {
+        if ($roleId !== Auth::TEACHER) {
+            return [null, null];
+        }
+        $emp = (int) ($_POST['employee_id'] ?? 0);
+        $ok = $emp && in_array($emp, array_map('intval', array_column(\App\Models\Teacher::staff(), 'id')), true);
+        if (!$ok) {
+            return [null, 'اختر ملف الأستاذ (موظف بوظيفة «مدرس»).'];
+        }
+        if ((int) DB::value('SELECT COUNT(*) FROM users WHERE employee_id = ? AND id <> ?', [$emp, $exceptUserId]) > 0) {
+            return [null, 'لهذا الأستاذ حساب بالفعل.'];
+        }
+        return [$emp, null];
+    }
+
     public function store(): void
     {
         [$d, $err] = Validator::make($_POST, [
             'username'  => 'required|username',
             'full_name' => 'required|string|max:150',
-            'role_id'   => 'required|in:1,2,3',
+            'role_id'   => 'required|in:1,2,3,4',
             'password'  => 'required|string',
         ]);
         if (!$err && $this->usernameTaken((string) $d['username'])) {
@@ -51,6 +73,13 @@ final class UserController extends Controller
         if (!$err && ($p = Auth::passwordProblem((string) $d['password'], (string) $d['username']))) {
             $err['password'] = $p;
         }
+        $emp = null;
+        if (!$err) {
+            [$emp, $e] = $this->employeeFor((int) $d['role_id']);
+            if ($e) {
+                $err['employee_id'] = $e;
+            }
+        }
         if ($err) {
             $this->keepOld($_POST);
             $this->flash('danger', implode("\n", $err));
@@ -58,7 +87,7 @@ final class UserController extends Controller
         }
         $id = DB::insert('users', [
             'school_id' => sid(), 'username' => $d['username'], 'full_name' => $d['full_name'], 'role_id' => (int) $d['role_id'],
-            'password_hash' => password_hash((string) $d['password'], PASSWORD_DEFAULT), 'is_active' => 1,
+            'password_hash' => password_hash((string) $d['password'], PASSWORD_DEFAULT), 'is_active' => 1, 'employee_id' => $emp,
         ]);
         Audit::log('create', 'user', $id, ['username' => $d['username'], 'role' => $d['role_id']]);
         $this->clearOld();
@@ -72,7 +101,7 @@ final class UserController extends Controller
         [$d, $err] = Validator::make($_POST, [
             'username'  => 'required|username',
             'full_name' => 'required|string|max:150',
-            'role_id'   => 'required|in:1,2,3',
+            'role_id'   => 'required|in:1,2,3,4',
             'password'  => 'nullable|string',
         ]);
         $active = !empty($_POST['is_active']) ? 1 : 0;
@@ -88,11 +117,18 @@ final class UserController extends Controller
         if (!$err && !empty($d['password']) && ($p = Auth::passwordProblem((string) $d['password'], (string) $d['username']))) {
             $err['password'] = $p;
         }
+        $emp = null;
+        if (!$err) {
+            [$emp, $e] = $this->employeeFor((int) $d['role_id'], $id);
+            if ($e) {
+                $err['employee_id'] = $e;
+            }
+        }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
             $this->redirect('/users');
         }
-        $sets = ['username' => $d['username'], 'full_name' => $d['full_name'], 'role_id' => (int) $d['role_id'], 'is_active' => $active];
+        $sets = ['username' => $d['username'], 'full_name' => $d['full_name'], 'role_id' => (int) $d['role_id'], 'is_active' => $active, 'employee_id' => $emp];
         if (!empty($d['password'])) {
             $sets['password_hash'] = password_hash((string) $d['password'], PASSWORD_DEFAULT);
         }

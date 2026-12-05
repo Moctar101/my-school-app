@@ -15,6 +15,9 @@ final class DashboardController extends Controller
 {
     public function index(): void
     {
+        if (\App\Core\Auth::hasRole([\App\Core\Auth::TEACHER])) {
+            $this->redirect('/teacher');
+        }
         $year = SchoolYear::current();
         $yearId = (int) ($year['id'] ?? 0);
         $today = today();

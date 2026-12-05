@@ -141,17 +141,30 @@ final class AttendanceController extends Controller
         if ($subjectId && !in_array($subjectId, array_map('intval', array_column(Curriculum::planForClass($class), 'id')), true)) {
             $subjectId = 0;
         }
+        $counts = self::storeRoll($class, $d['date'], $d['period'], $subjectId,
+            is_array($_POST['status'] ?? null) ? $_POST['status'] : [], is_array($_POST['note'] ?? null) ? $_POST['note'] : []);
+        $valid = $counts['total'];
+        unset($counts['total']);
+        Audit::log('update', 'attendance', (int) $class['id'], ['date' => $d['date'], 'period' => $d['period']] + $counts);
+        $this->flash('success', sprintf('تم الحفظ: %d غائب، %d غياب مبرر، %d متأخر من أصل %d.',
+            $counts['absent'], $counts['excused'], $counts['late'], $valid));
+        $this->redirect('/attendance/roll', ['class_id' => $class['id'], 'date' => $d['date'], 'period' => $d['period']]);
+    }
+
+    /**
+     * حفظ حصة/فترة لقسم: status[student_id] = present|absent|excused|late. مشترك بين المراقب والأستاذ.
+     * @return array{absent:int,excused:int,late:int,total:int}
+     */
+    public static function storeRoll(array $class, string $date, string $period, int $subjectId, array $statuses, array $notes): array
+    {
         // student_id (مفتاح النموذج) => enrollment_id، لتلاميذ هذا القسم فقط
         $valid = array_map('intval', array_column(Student::byClass((int) $class['id']), 'enrollment_id', 'id'));
-        $statuses = is_array($_POST['status'] ?? null) ? $_POST['status'] : [];
-        $notes = is_array($_POST['note'] ?? null) ? $_POST['note'] : [];
         $counts = ['absent' => 0, 'excused' => 0, 'late' => 0];
-
-        DB::transaction(function () use ($valid, $statuses, $notes, $d, $subjectId, &$counts) {
+        DB::transaction(function () use ($valid, $statuses, $notes, $date, $period, $subjectId, &$counts) {
             if ($valid) {
                 DB::run(
                     'DELETE FROM attendance_students WHERE school_id = ? AND date = ? AND period = ? AND enrollment_id IN (' . DB::placeholders($valid) . ')',
-                    [sid(), $d['date'], $d['period'], ...array_values($valid)]
+                    [sid(), $date, $period, ...array_values($valid)]
                 );
             }
             foreach ($valid as $stId => $enrId) {
@@ -165,15 +178,12 @@ final class AttendanceController extends Controller
                     'INSERT INTO attendance_students (school_id, enrollment_id, date, period, status, subject_id, note, recorded_by)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                      ON DUPLICATE KEY UPDATE status = VALUES(status), subject_id = VALUES(subject_id), note = VALUES(note), recorded_by = VALUES(recorded_by)',
-                    [sid(), $enrId, $d['date'], $d['period'], $st, $subjectId ?: null, $note ?: null, Auth::id()]
+                    [sid(), $enrId, $date, $period, $st, $subjectId ?: null, $note ?: null, Auth::id()]
                 );
                 $counts[$st]++;
             }
         });
-        Audit::log('update', 'attendance', (int) $class['id'], ['date' => $d['date'], 'period' => $d['period']] + $counts);
-        $this->flash('success', sprintf('تم الحفظ: %d غائب، %d غياب مبرر، %d متأخر من أصل %d.',
-            $counts['absent'], $counts['excused'], $counts['late'], count($valid)));
-        $this->redirect('/attendance/roll', ['class_id' => $class['id'], 'date' => $d['date'], 'period' => $d['period']]);
+        return $counts + ['total' => count($valid)];
     }
 
     public function destroy(int $id): void
