@@ -258,6 +258,23 @@ CREATE TABLE `audit_log` (
   PRIMARY KEY (`id`), KEY `idx_audit_school` (`school_id`, `id`), KEY `idx_audit_user` (`user_id`), KEY `idx_audit_action` (`action`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- سجل تعديل النقاط (المرحلة 1): من غيّر أي درجة، من كم إلى كم، ومتى
+CREATE TABLE `grade_log` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `school_id` INT NOT NULL,
+  `student_id` INT NOT NULL,
+  `subject_id` INT NOT NULL,
+  `academic_year_id` INT NOT NULL,
+  `term` VARCHAR(10) NOT NULL,
+  `exam_type` VARCHAR(20) NOT NULL,
+  `old_score` DECIMAL(6,2) NULL,
+  `new_score` DECIMAL(6,2) NULL,
+  `user_id` INT NULL,
+  `ip` VARCHAR(45) NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`), KEY `idx_gl_school` (`school_id`, `id`), KEY `idx_gl_student` (`school_id`, `student_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 INSERT INTO `roles` (`id`, `name`) VALUES (1, 'admin'), (2, 'observer'), (3, 'accountant'), (9, 'owner');

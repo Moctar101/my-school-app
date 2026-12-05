@@ -89,6 +89,7 @@ $router->get('/results', [C\ResultController::class, 'index'], STAFF);
 $router->get('/results/annual', [C\ResultController::class, 'annual'], STAFF);
 $router->get('/results/entry', [C\ResultController::class, 'entry'], STAFF);
 $router->post('/results/entry', [C\ResultController::class, 'saveEntry'], STAFF);
+$router->get('/results/log', [C\ResultController::class, 'log'], ADMIN);
 $router->get('/results/transcript/{id}', [C\ResultController::class, 'transcript'], STAFF);
 
 // الرسوم

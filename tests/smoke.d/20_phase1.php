@@ -20,3 +20,25 @@ check(str_contains($admin->last, 'ف3 × 2') && str_contains($admin->last, '÷ 4
 $admin->post('/settings', $settingsForm);   // دون الحقول ⇒ تعود 1/1/1
 $admin->follow();
 check(q("SELECT setting_value FROM settings WHERE school_id = ? AND setting_key = 'term_w3'", [$schoolId])[0]['setting_value'] === '1', 'الحقول الفارغة ⇒ متوسط بسيط');
+
+echo "== المرحلة 1: سجل تعديل النقاط\n";
+$subj = (int) $plan[0]['id'];
+$entry = ['class_id' => $college['id'], 'subject_id' => $subj, 'term' => 'الأول', 'eval' => 'امتحان'];
+$logCount = static fn() => (int) q('SELECT COUNT(*) AS n FROM grade_log WHERE student_id = ? AND subject_id = ?', [$students[3], $subj])[0]['n'];
+$n0 = $logCount();
+check($n0 > 0, 'الإدخال الأول للدرجات مسجّل (القديمة فارغة)');
+$surv->get('/results/entry?class_id=' . $college['id']);
+$surv->post('/results/entry', $entry + ['score' => [$students[2] => '12', $students[3] => '15.5']]);   // نفس القيم ⇒ لا سطر جديد
+check($logCount() === $n0, 'حفظ نفس الدرجة لا يضيف سطراً');
+$surv->post('/results/entry', $entry + ['score' => [$students[2] => '12', $students[3] => '14']]);
+$last = q('SELECT g.*, u.username FROM grade_log g LEFT JOIN users u ON u.id = g.user_id WHERE g.student_id = ? AND g.subject_id = ? ORDER BY g.id DESC LIMIT 1', [$students[3], $subj])[0];
+check((float) $last['old_score'] === 15.5 && (float) $last['new_score'] === 14.0 && $last['username'] === 'surv'
+    && $last['exam_type'] === 'امتحان' && $last['term'] === 'الأول' && $last['created_at'] !== '', 'التعديل مسجّل: 15.5 ← 14 بواسطة المراقب مع الوقت');
+$surv->post('/results/entry', $entry + ['score' => [$students[2] => '12', $students[3] => '']]);
+$last = q('SELECT * FROM grade_log WHERE student_id = ? AND subject_id = ? ORDER BY id DESC LIMIT 1', [$students[3], $subj])[0];
+check((float) $last['old_score'] === 14.0 && $last['new_score'] === null, 'الحذف مسجّل: 14 ← فارغ');
+$surv->post('/results/entry', $entry + ['score' => [$students[2] => '12', $students[3] => '15.5']]);   // إرجاع القيمة
+$admin->get('/results/log?student_id=' . $students[3]);
+check(str_contains($admin->last, '15.5 ← 14') || str_contains($admin->last, '15.50 ← 14'), 'صفحة السجل تعرض القديمة ← الجديدة');
+$surv->get('/results/log', 403);
+check(true, 'سجل النقاط للمدير فقط');

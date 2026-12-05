@@ -12,7 +12,7 @@ namespace App\Core;
  */
 final class Migrator
 {
-    public const VERSION = 4;
+    public const VERSION = 5;
 
     public static function ensure(): void
     {
@@ -40,6 +40,7 @@ final class Migrator
                 return;
             }
             self::v4();
+            self::v5();
             @file_put_contents($marker, (string) self::VERSION, LOCK_EX);
             Logger::info('schema migrated to v' . self::VERSION);
         } finally {
@@ -79,6 +80,26 @@ final class Migrator
         if (!self::hasIndex('attendance_students', 'idx_att_student_date')) {
             DB::run('ALTER TABLE `attendance_students` ADD INDEX `idx_att_student_date` (`student_id`, `date`)');
         }
+    }
+
+    /** الإصدار 5 (المرحلة 1): سجل تعديل النقاط بالقيم القديمة والجديدة */
+    private static function v5(): void
+    {
+        DB::run("CREATE TABLE IF NOT EXISTS `grade_log` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `school_id` INT NOT NULL,
+  `student_id` INT NOT NULL,
+  `subject_id` INT NOT NULL,
+  `academic_year_id` INT NOT NULL,
+  `term` VARCHAR(10) NOT NULL,
+  `exam_type` VARCHAR(20) NOT NULL,
+  `old_score` DECIMAL(6,2) NULL,
+  `new_score` DECIMAL(6,2) NULL,
+  `user_id` INT NULL,
+  `ip` VARCHAR(45) NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`), KEY `idx_gl_school` (`school_id`, `id`), KEY `idx_gl_student` (`school_id`, `student_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
     // ------------------------------------------------------------------

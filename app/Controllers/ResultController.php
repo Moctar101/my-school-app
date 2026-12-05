@@ -118,12 +118,14 @@ final class ResultController extends Controller
                 $raw = is_string($scores[$stId] ?? null) ? str_replace(',', '.', trim($scores[$stId])) : '';
                 $note = is_string($notes[$stId] ?? null) ? mb_substr(trim($notes[$stId]), 0, 255) : '';
                 $existing = DB::one(
-                    'SELECT id FROM Results WHERE student_id = ? AND subject_id = ? AND term = ? AND exam_type = ? AND academic_year_id = ? AND school_id = ?',
+                    'SELECT id, score FROM Results WHERE student_id = ? AND subject_id = ? AND term = ? AND exam_type = ? AND academic_year_id = ? AND school_id = ?',
                     [$stId, $subjectId, $term, $eval, $yearId, sid()]
                 );
+                $old = $existing ? round((float) $existing['score'], 2) : null;
                 if ($raw === '') {
                     if ($existing) {
                         DB::delete('Results', (int) $existing['id']);
+                        self::logChange($stId, $subjectId, $yearId, $term, $eval, $old, null);
                     }
                     continue;
                 }
@@ -132,6 +134,9 @@ final class ResultController extends Controller
                     continue;
                 }
                 $row = ['score' => round((float) $raw, 2), 'note' => $note ?: null, 'class_id' => (int) $class['id']];
+                if ($old === null || abs($old - $row['score']) > 0.001) {
+                    self::logChange($stId, $subjectId, $yearId, $term, $eval, $old, $row['score']);
+                }
                 if ($existing) {
                     DB::update('Results', $row, (int) $existing['id']);
                 } else {
@@ -154,6 +159,43 @@ final class ResultController extends Controller
             }
         }
         $this->redirect('/results/entry', $q);
+    }
+
+    /** سطر في سجل تعديل النقاط: (التلميذ، المادة، التقييم، القديم ← الجديد، المستخدم، الوقت) */
+    private static function logChange(int $studentId, int $subjectId, int $yearId, string $term, string $eval, ?float $old, ?float $new): void
+    {
+        DB::insert('grade_log', [
+            'student_id' => $studentId, 'subject_id' => $subjectId, 'academic_year_id' => $yearId, 'term' => $term,
+            'exam_type' => $eval, 'old_score' => $old, 'new_score' => $new, 'user_id' => \App\Core\Auth::id(),
+            'ip' => client_ip(), 'created_at' => date('Y-m-d H:i:s'),
+        ]);
+    }
+
+    /** سجل تعديل النقاط (للمدير): تصفية بالقسم أو التلميذ */
+    public function log(): void
+    {
+        $classes = ClassRoom::forYear();
+        $classId = $this->queryInt('class_id');
+        $studentId = $this->queryInt('student_id');
+        $w = ['g.school_id = ?'];
+        $p = [sid()];
+        if ($studentId) {
+            $w[] = 'g.student_id = ?';
+            $p[] = $studentId;
+        } elseif ($classId) {
+            $w[] = 's.class_id = ?';
+            $p[] = $classId;
+        }
+        $where = implode(' AND ', $w);
+        $from = 'FROM grade_log g JOIN students s ON s.id = g.student_id AND s.school_id = g.school_id
+                 LEFT JOIN subjects sub ON sub.id = g.subject_id LEFT JOIN users u ON u.id = g.user_id';
+        $pg = new \App\Core\Paginator((int) DB::value("SELECT COUNT(*) $from WHERE $where", $p), 50);
+        $this->view('results/log', [
+            'pageTitle' => 'سجل تعديل النقاط', 'classes' => $classes, 'classId' => $classId, 'pg' => $pg,
+            'student' => $studentId ? Student::find($studentId) : null,
+            'rows' => DB::all("SELECT g.*, s.full_name, sub.name_ar AS subject_name, u.full_name AS user_name, u.username
+                               $from WHERE $where ORDER BY g.id DESC LIMIT ? OFFSET ?", [...$p, $pg->perPage, $pg->offset()]),
+        ]);
     }
 
     /** كشف الدرجات (بطاقة التلميذ) */

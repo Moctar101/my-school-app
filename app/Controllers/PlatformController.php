@@ -282,7 +282,7 @@ final class PlatformController extends Controller
             $this->redirect('/platform/schools/' . $id);
         }
         DB::transaction(static function () use ($id) {
-            foreach (['subject_plans', 'Results', 'attendance_students', 'staff_attendance', 'payments', 'salaries', 'expenses',
+            foreach (['subject_plans', 'Results', 'grade_log', 'attendance_students', 'staff_attendance', 'payments', 'salaries', 'expenses',
                          'employees', 'classes', 'subjects', 'school_years', 'settings', 'subscriptions', 'users'] as $t) {
                 DB::run("DELETE FROM `$t` WHERE school_id = ?", [$id]);
             }
