@@ -4,7 +4,8 @@ $tabs = ['info' => 'البيانات'];
 if (isset($paid)) { $tabs['fees'] = 'الرسوم'; }
 if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'; $tabs['res'] = 'النتائج'; }
 ?>
-<a class="back-link" href="<?= e(url('/students', ['class_id' => $s['class_id']])) ?>"><i class="bi bi-arrow-right"></i> تلاميذ <?= e($s['class_name']) ?></a>
+<?php $g = primary_guardian($s); $enrolledNow = (int) ($s['school_year_id'] ?? 0) === (int) $currentYearId; ?>
+<a class="back-link" href="<?= e(url('/students', $s['archived_at'] ? ['status' => 'archived'] : ['class_id' => $s['class_id']])) ?>"><i class="bi bi-arrow-right"></i> <?= $s['archived_at'] ? 'المؤرشفون' : 'تلاميذ ' . e($s['class_name'] ?? '') ?></a>
 
 <section class="profile">
   <div class="profile-photo">
@@ -17,9 +18,13 @@ if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'
   <div class="profile-main">
     <h1><?= e($s['full_name']) ?></h1>
     <p>
-      <span class="chip"><?= e($s['class_name']) ?></span>
+      <?php if (!empty($s['class_name'])): ?><span class="chip"><?= e($s['class_name']) ?><?= !$enrolledNow ? ' · ' . e($s['year_name']) : '' ?></span><?php endif; ?>
       <span class="chip num">رقم <?= e($s['school_number']) ?></span>
-      <span class="chip <?= $s['status'] === 'active' ? 'chip-good' : 'chip-muted' ?>"><?= $s['status'] === 'active' ? 'نشط' : 'غير نشط' ?></span>
+      <?php if ($s['archived_at']): ?>
+        <span class="chip chip-muted">مؤرشف منذ <?= e(date_ar(substr((string) $s['archived_at'], 0, 10))) ?><?= $s['archive_reason'] ? ' — ' . e($s['archive_reason']) : '' ?></span>
+      <?php elseif (!$enrolledNow): ?>
+        <span class="chip chip-muted">غير مسجل هذه السنة</span>
+      <?php endif; ?>
     </p>
   </div>
   <div class="profile-actions">
@@ -32,20 +37,47 @@ if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'
     <?php if (can([1, 3])): ?>
       <a class="btn btn-light" href="<?= e(url('/students/' . $s['id'] . '/statement')) ?>" target="_blank" rel="noopener"><i class="bi bi-journal-text"></i> كشف الحساب</a>
     <?php endif; ?>
-    <?php if ($wa = wa_link($s['guardian_phone'], 'السلام عليكم ' . ($s['guardian_name'] ?: '') . '، ')): ?>
-      <a class="btn btn-whatsapp" href="<?= e($wa) ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> مراسلة الوكيل</a>
+    <?php if ($wa = wa_link($g['phone'], 'السلام عليكم ' . $g['name'] . '، ')): ?>
+      <a class="btn btn-whatsapp" href="<?= e($wa) ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> مراسلة ولي الأمر</a>
     <?php endif; ?>
-    <?php if (can([1, 3])): ?>
+    <?php if (can([1, 3]) && $enrolledNow && !$s['archived_at']): ?>
       <a class="btn btn-primary" href="<?= e(url('/payments/create', ['student_id' => $s['id']])) ?>"><i class="bi bi-cash-coin"></i> تسجيل دفعة</a>
     <?php endif; ?>
     <?php if (can([1])): ?>
-      <form method="post" action="<?= e(url('/students/' . $s['id'] . '/delete')) ?>" data-confirm="حذف التلميذ «<?= e($s['full_name']) ?>» نهائياً مع غيابه ونتائجه؟ لا يمكن التراجع.">
-        <?= csrf_field() ?>
-        <button class="btn btn-outline-danger" type="submit"><i class="bi bi-trash"></i> حذف</button>
-      </form>
+      <?php if (!$s['archived_at']): ?>
+        <form method="post" action="<?= e(url('/students/' . $s['id'] . '/archive')) ?>" data-confirm="أرشفة «<?= e($s['full_name']) ?>»؟ يختفي من القوائم ويبقى سجله ودفعاته، ويمكن استرجاعه.">
+          <?= csrf_field() ?>
+          <input type="hidden" name="reason" value="">
+          <button class="btn btn-outline-danger" type="submit"><i class="bi bi-archive"></i> أرشفة</button>
+        </form>
+      <?php else: ?>
+        <form method="post" action="<?= e(url('/students/' . $s['id'] . '/restore')) ?>">
+          <?= csrf_field() ?>
+          <button class="btn btn-outline-success" type="submit"><i class="bi bi-arrow-counterclockwise"></i> استرجاع</button>
+        </form>
+        <?php if ($purge[0]): ?>
+          <form method="post" action="<?= e(url('/students/' . $s['id'] . '/delete')) ?>" data-confirm="حذف «<?= e($s['full_name']) ?>» نهائياً مع غيابه ونتائجه؟ لا يمكن التراجع.">
+            <?= csrf_field() ?>
+            <button class="btn btn-outline-danger" type="submit"><i class="bi bi-trash"></i> حذف نهائي</button>
+          </form>
+        <?php else: ?>
+          <span class="small text-body-secondary align-self-center"><i class="bi bi-info-circle"></i> <?= e($purge[1]) ?></span>
+        <?php endif; ?>
+      <?php endif; ?>
     <?php endif; ?>
   </div>
 </section>
+
+<?php if (!$enrolledNow && !$s['archived_at'] && can([1, 2]) && $classes): ?>
+  <form class="alert alert-warning d-flex flex-wrap gap-2 align-items-center mt-3" method="post" action="<?= e(url('/students/' . $s['id'] . '/enroll')) ?>">
+    <?= csrf_field() ?>
+    <span>التلميذ غير مسجل في السنة الحالية. سجّله في قسم:</span>
+    <select class="form-select w-auto" name="class_id" required aria-label="القسم">
+      <?php foreach ($classes as $c): ?><option value="<?= (int) $c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?>
+    </select>
+    <button class="btn btn-primary btn-sm" type="submit">تسجيل</button>
+  </form>
+<?php endif; ?>
 
 <ul class="nav nav-tabs mt-3" role="tablist">
   <?php $first = true; foreach ($tabs as $id => $label): ?>
@@ -62,10 +94,24 @@ if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'
       <div><dt>تاريخ الميلاد</dt><dd><?= e(date_ar($s['birth_date'])) ?><?= $age ? ' (' . $age . ' سنوات)' : '' ?></dd></div>
       <div><dt>الرقم الوطني</dt><dd class="num"><?= e($s['national_id'] ?: '—') ?></dd></div>
       <div><dt>السنة الدراسية</dt><dd><?= e($s['year_name'] ?? '—') ?></dd></div>
-      <div><dt>الوكيل</dt><dd><?= e($s['guardian_name'] ?: '—') ?></dd></div>
-      <div><dt>هاتف الوكيل</dt><dd><?php if ($s['guardian_phone']): ?><a class="num" href="tel:<?= e($s['guardian_phone']) ?>"><?= e($s['guardian_phone']) ?></a><?php else: ?>—<?php endif; ?></dd></div>
+      <?php foreach (['' => 1, '2' => 2] as $k => $n): if ($n === 2 && empty($s['guardian2_name']) && empty($s['guardian2_phone'])) { continue; } ?>
+        <div><dt>ولي الأمر <?= $n === 1 ? 'الأول' : 'الثاني' ?><?= (int) $s['primary_guardian'] === $n ? ' <span class="chip chip-good">أساسي</span>' : '' ?></dt>
+          <dd><?= e($s["guardian{$k}_name"] ?: '—') ?><?= $s["guardian{$k}_relation"] ? ' (' . e(App\Models\Student::RELATIONS[$s["guardian{$k}_relation"]] ?? '') . ')' : '' ?>
+            <?php if ($s["guardian{$k}_phone"]): ?> · <a class="num" href="tel:<?= e($s["guardian{$k}_phone"]) ?>"><?= e($s["guardian{$k}_phone"]) ?></a><?php endif; ?></dd></div>
+      <?php endforeach; ?>
       <div><dt>تاريخ التسجيل</dt><dd><?= e(date_ar($s['registration_date'])) ?></dd></div>
     </dl>
+    <?php if (count($history) > 0): ?>
+      <h3 class="h6 fw-bold mt-3">المسار الدراسي</h3>
+      <ul class="list-plain">
+        <?php foreach ($history as $h): ?>
+          <li><strong><?= e($h['year_name']) ?></strong> · <?= e($h['class_name']) ?>
+            <?php if ($h['annual_avg'] !== null): ?> · المعدل <span class="num ltr"><?= num($h['annual_avg'], 2) ?></span><?php endif; ?>
+            <?php if ($h['decision']): ?> · <span class="chip"><?= e(App\Models\Result::DECISIONS[$h['decision']] ?? '') ?></span><?php endif; ?>
+            <?php if (can([1, 2])): ?> · <a href="<?= e(url('/results/transcript/' . $s['id'], ['year_id' => $h['school_year_id'], 'term' => 3])) ?>" target="_blank" rel="noopener">الكشف</a><?php endif; ?></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
   </div>
 
   <?php if (isset($paid)): ?>
@@ -114,7 +160,7 @@ if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'
       <p class="text-body-secondary mb-0">لا نتائج مسجلة في هذه السنة.</p>
     <?php else: ?>
       <?php foreach ($resultsByTerm as $term => $rows): ?>
-        <h3 class="h6 fw-bold mt-2">الفصل <?= e($term) ?></h3>
+        <h3 class="h6 fw-bold mt-2">الفصل <?= e(term_label($term)) ?></h3>
         <table class="table table-sm mb-3">
           <thead><tr><th>المادة</th><th>التقييم</th><th class="num">الدرجة</th></tr></thead>
           <tbody>

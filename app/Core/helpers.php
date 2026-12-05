@@ -187,7 +187,7 @@ function gender_label(?string $g): string
 
 function role_label(int $roleId): string
 {
-    return [1 => 'مدير', 2 => 'مراقب', 3 => 'محاسب', 9 => 'مالك المنصة'][$roleId] ?? 'غير معروف';
+    return [1 => 'مدير', 2 => 'مراقب', 3 => 'محاسب', 4 => 'أستاذ', 9 => 'مالك المنصة'][$roleId] ?? 'غير معروف';
 }
 
 function employee_role_label(?string $r): string
@@ -268,5 +268,29 @@ function period_label(string $period, bool $withYear = true): string
     return month_name((int) substr($period, 5, 2)) . ($withYear ? ' ' . substr($period, 0, 4) : '');
 }
 
-/** شرط التلميذ النشط (يتسامح مع القيم القديمة غير الموحدة) */
-const ACTIVE_STUDENT = "s.status <> 'inactive'";
+/** شرط التلميذ الحالي (غير المؤرشف) — الاسم المستعار للتلاميذ في الاستعلامات هو s */
+const ACTIVE_STUDENT = 's.archived_at IS NULL';
+
+/**
+ * ربط التلميذ s بتسجيله السنوي e وقسمه c في سنة (الحالية افتراضياً).
+ * التلميذ غير المسجل في تلك السنة لا يظهر (JOIN). المعرّف عدد صحيح من الكود فقط.
+ */
+function enr_join(?int $yearId = null, string $s = 's'): string
+{
+    $y = $yearId ?? App\Models\SchoolYear::currentId();
+    return 'JOIN enrollments e ON e.student_id = ' . $s . '.id AND e.school_year_id = ' . (int) $y . ' JOIN classes c ON c.id = e.class_id';
+}
+
+/** هاتف ولي الأمر الأساسي (لرسائل واتساب) */
+function primary_guardian(array $s): array
+{
+    $two = (int) ($s['primary_guardian'] ?? 1) === 2 && !empty($s['guardian2_phone']);
+    return $two ? ['name' => (string) ($s['guardian2_name'] ?? ''), 'phone' => (string) $s['guardian2_phone']]
+        : ['name' => (string) ($s['guardian_name'] ?? ''), 'phone' => (string) ($s['guardian_phone'] ?? '')];
+}
+
+/** اسم الفصل الدراسي (1/2/3) */
+function term_label($term): string
+{
+    return App\Models\Result::TERMS[(int) $term] ?? '';
+}

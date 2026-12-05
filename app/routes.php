@@ -49,6 +49,9 @@ $router->get('/students/print', [C\StudentController::class, 'printList'], STAFF
 $router->get('/students/{id}', [C\StudentController::class, 'show'], ALL);
 $router->get('/students/{id}/edit', [C\StudentController::class, 'edit'], STAFF);
 $router->post('/students/{id}', [C\StudentController::class, 'update'], STAFF);
+$router->post('/students/{id}/enroll', [C\StudentController::class, 'enroll'], STAFF);
+$router->post('/students/{id}/archive', [C\StudentController::class, 'archive'], ADMIN);
+$router->post('/students/{id}/restore', [C\StudentController::class, 'restore'], ADMIN);
 $router->post('/students/{id}/delete', [C\StudentController::class, 'destroy'], ADMIN);
 $router->get('/students/{id}/statement', [C\PaymentController::class, 'statement'], FINANCE);
 $router->get('/students/{id}/photo', [C\MediaController::class, 'studentPhoto'], ALL);

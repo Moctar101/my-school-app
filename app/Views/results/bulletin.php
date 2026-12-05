@@ -8,8 +8,8 @@ $sumCoef = 0;
 $sumProd = 0;
 ?>
 <div class="no-print term-switch">
-  <?php foreach (Result::TERMS as $t): ?>
-    <a class="pbtn<?= $t === $term ? ' primary' : '' ?>" href="<?= e(url('/results/transcript/' . $student['id'], ['term' => $t])) ?>">الفصل <?= e($t) ?></a>
+  <?php foreach (Result::TERMS as $t => $tl): ?>
+    <a class="pbtn<?= $t === $term ? ' primary' : '' ?>" href="<?= e(url('/results/transcript/' . $student['id'], ['term' => $t, 'year_id' => $class['school_year_id']])) ?>">الفصل <?= e($tl) ?></a>
   <?php endforeach; ?>
 </div>
 <div class="sheet transcript">
@@ -19,7 +19,7 @@ $sumProd = 0;
         <span class="tr-fill">الإدارة الجهوية للتهذيب: <?= e(setting('dren') ?: '..................') ?></span><br>
         <span class="tr-fill">المؤسسة: <?= e(setting('school_name')) ?></span></td>
       <td class="tr-mid"><img src="<?= e(url('/logo')) ?>" alt="" class="tr-logo">
-        <div class="tr-title">بطاقة نتائج الفصل <?= e($term) ?></div><div>Bulletin de notes</div><div><?= e($yearName) ?></div></td>
+        <div class="tr-title">بطاقة نتائج الفصل <?= e(term_label($term)) ?></div><div>Bulletin de notes</div><div><?= e($yearName) ?></div></td>
       <td class="tr-fr" dir="ltr">République Islamique de Mauritanie<br>Honneur - Fraternité - Justice<br>Ministère de l'Éducation Nationale<br>
         <span class="tr-fill">DREN : <?= e(setting('dren') ?: '..................') ?></span><br>
         <span class="tr-fill">Établissement : <?= e(setting('school_name_fr') ?: setting('school_name')) ?></span></td>
@@ -56,8 +56,8 @@ $sumProd = 0;
         <td>الرتبة</td><td class="num"><?= $mine && $mine['rank'] ? $mine['rank'] . ' / ' . $mine['count'] : '—' ?></td>
         <td>الغيابات</td><td class="num"><?= (int) $absences ?></td></tr>
       <tr>
-        <?php foreach (Result::TERMS as $i => $t): $td = $termData[$t] ?? null; ?>
-          <td>الفصل <?= e($t) ?></td><td class="num"><?= $td && $td['incomplete'] ? '<span class="incomplete">ناقص</span>' : ($td && $td['avg'] !== null ? num($td['avg'], 2) : '—') ?></td>
+        <?php foreach (Result::TERMS as $t => $tl): $td = $termData[$t] ?? null; ?>
+          <td>الفصل <?= e($tl) ?></td><td class="num"><?= $td && $td['incomplete'] ? '<span class="incomplete">ناقص</span>' : ($td && $td['avg'] !== null ? num($td['avg'], 2) : '—') ?></td>
         <?php endforeach; ?>
       </tr>
       <?php if ($showAnnual): ?>

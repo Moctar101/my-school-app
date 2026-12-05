@@ -7,7 +7,7 @@ $fmt = static fn($v) => $v === null ? '' : num($v, $v == (int) $v ? 0 : 2);
 <div class="sheet landscape">
   <?php App\Core\View::partial('print_header', [
       'docTitle' => 'كشف نتائج ' . $class['name'],
-      'docSub' => 'الفصل ' . $term . ' · ' . Curriculum::levelLabel($class['level_code'], $class['series']) . ' · ' . ($class['year_name'] ?? ''),
+      'docSub' => 'الفصل ' . term_label($term) . ' · ' . Curriculum::levelLabel($class['level_code'], $class['series']) . ' · ' . ($class['year_name'] ?? ''),
   ]) ?>
   <table class="doc-table small-text">
     <thead><tr><th>الرتبة</th><th>التلميذ</th>

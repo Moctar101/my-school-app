@@ -48,14 +48,14 @@ try {
     $owner->post('/setup', ['setup_key' => $setupKey, 'full_name' => 'مالك المنصة', 'username' => 'owner',
         'password' => 'Platf0rm2026', 'password_confirmation' => 'Platf0rm2026']);
     $owner->get('/login');
-    $owner->post('/login', ['username' => 'owner', 'password' => 'Platf0rm2026']);
+    $owner->post('/login', ['school_code' => '', 'username' => 'owner', 'password' => 'Platf0rm2026']);
     check(str_contains((string) $owner->location, '/platform'), 'دخول المالك يوجّه إلى لوحة المنصة');
 
     echo "== تسجيل مدرسة وتفعيلها\n";
     $admin = new Client($base);
     $admin->get('/register');
     $admin->post('/register', ['school_name' => 'مدرسة النجاح الحرة', 'stage' => 'both', 'city' => 'نواكشوط', 'phone' => '22334455',
-        'full_name' => 'محمد المدير', 'username' => 'najah', 'password' => 'Madrasa2026x', 'password_confirmation' => 'Madrasa2026x', 'terms' => '1']);
+        'school_code' => 'najah', 'full_name' => 'محمد المدير', 'username' => 'admin', 'password' => 'Madrasa2026x', 'password_confirmation' => 'Madrasa2026x', 'terms' => '1']);
     $schoolId = (int) q("SELECT id FROM schools WHERE name = 'مدرسة النجاح الحرة'")[0]['id'];
     $sch = q('SELECT status, trial_ends, activated_at FROM schools WHERE id = ?', [$schoolId])[0] ?? [];
     check($schoolId > 0 && $sch['status'] === 'active' && $sch['activated_at'] !== null, 'المدرسة مفعّلة فور التسجيل');
@@ -68,7 +68,7 @@ try {
     $owner->post('/platform/schools/' . $schoolId . '/suspend', []);
     check(q('SELECT status FROM schools WHERE id = ?', [$schoolId])[0]['status'] === 'suspended', 'المالك أوقف المدرسة');
     $admin->get('/login');
-    $admin->post('/login', ['username' => 'najah', 'password' => 'Madrasa2026x'], 0);
+    $admin->post('/login', ['school_code' => 'najah', 'username' => 'admin', 'password' => 'Madrasa2026x'], 0);
     $admin->get('/', 0);
     check($admin->code === 403, 'مدرسة موقوفة ⇒ لا دخول للوحة (' . $admin->code . ')');
     $owner->post('/platform/schools/' . $schoolId . '/activate', []);
@@ -101,17 +101,22 @@ try {
         $cls = $i < 2 ? $primary : $college;
         $admin->post('/students', ['full_name' => $n, 'gender' => $i % 2 ? 'female' : 'male', 'birth_date' => '2015-03-0' . ($i + 1),
             'national_id' => $i === 0 ? '' : '12345678' . str_pad((string) $i, 2, '0', STR_PAD_LEFT), 'school_number' => (string) (100 + $i),
-            'class_id' => (string) $cls['id'], 'guardian_name' => 'الوكيل ' . $i, 'guardian_phone' => '4' . str_pad((string) (6000000 + $i), 7, '0'),
-            'status' => 'active']);
+            'class_id' => (string) $cls['id'], 'guardian_name' => 'الولي ' . $i, 'guardian_relation' => 'father', 'guardian_phone' => '4' . str_pad((string) (6000000 + $i), 7, '0'),
+            'guardian2_name' => $i === 1 ? 'الأم ' . $i : '', 'guardian2_phone' => $i === 1 ? '36000001' : '', 'primary_guardian' => $i === 1 ? '2' : '1']);
         $msg = $admin->follow();
         check(!str_contains($msg, 'danger'), "إضافة التلميذ $n $msg");
         $students[] = (int) q('SELECT id FROM students WHERE full_name = ? AND school_id = ?', [$n, $schoolId])[0]['id'];
     }
 
+    $enr = array_column(q('SELECT student_id, id FROM enrollments WHERE school_id = ?', [$schoolId]), 'id', 'student_id');
+    check(count($enr) === 4, 'كل تلميذ له تسجيل في السنة الحالية');
+    $pg = q('SELECT primary_guardian, guardian2_phone FROM students WHERE id = ?', [$students[1]])[0];
+    check((int) $pg['primary_guardian'] === 2 && $pg['guardian2_phone'] === '36000001', 'ولي أمر ثانٍ أساسي محفوظ');
+
     echo "== الرسوم\n";
     $acc = new Client($base);
     $acc->get('/login');
-    $acc->post('/login', ['username' => 'compta', 'password' => 'Hisab2026xx']);
+    $acc->post('/login', ['school_code' => 'najah', 'username' => 'compta', 'password' => 'Hisab2026xx']);
     $acc->get('/payments/create?student_id=' . $students[0]);
     preg_match_all('/name="months\[\]" id="m-([\d-]+)"/', $acc->last, $mm);
     $periods = $mm[1];
@@ -132,11 +137,11 @@ try {
     echo "== الغياب\n";
     $surv = new Client($base);
     $surv->get('/login');
-    $surv->post('/login', ['username' => 'surv', 'password' => 'Raqib2026xx']);
+    $surv->post('/login', ['school_code' => 'najah', 'username' => 'surv', 'password' => 'Raqib2026xx']);
     $surv->get('/attendance/roll?class_id=' . $primary['id']);
     $surv->post('/attendance/roll', ['class_id' => $primary['id'], 'date' => date('Y-m-d'), 'period' => 'اليوم كاملاً',
         'status' => [$students[0] => 'absent', $students[1] => 'present']]);
-    check(count(q('SELECT id FROM attendance_students WHERE student_id = ?', [$students[0]])) === 1, 'تسجيل غياب تلميذ');
+    check(count(q('SELECT a.id FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id WHERE e.student_id = ?', [$students[0]])) === 1, 'تسجيل غياب تلميذ');
     $surv->get('/attendance/report?class_id=' . $primary['id']);
     $surv->get('/attendance/notice/' . $students[0]);
     $surv->get('/attendance');
@@ -145,8 +150,8 @@ try {
     $plan = q('SELECT s.id FROM subject_plans sp JOIN subjects s ON s.id = sp.subject_id WHERE sp.school_id = ? AND sp.level_code = ? ORDER BY sp.display_order', [$schoolId, '1AC']);
     foreach ($plan as $p) {
         foreach (['فرض1', 'فرض2', 'امتحان'] as $ev) {
-            $surv->post('/results/entry', ['class_id' => $college['id'], 'subject_id' => $p['id'], 'term' => 'الأول', 'eval' => $ev,
-                'score' => [$students[2] => '12', $students[3] => '15.5']]);
+            $surv->post('/results/entry', ['class_id' => $college['id'], 'subject_id' => $p['id'], 'term' => '1', 'eval' => $ev,
+                'score' => [$enr[$students[2]] => '12', $enr[$students[3]] => '15.5']]);
         }
     }
     $surv->get('/results?class_id=' . $college['id']);

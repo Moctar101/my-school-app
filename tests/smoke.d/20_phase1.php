@@ -23,21 +23,21 @@ check(q("SELECT setting_value FROM settings WHERE school_id = ? AND setting_key 
 
 echo "== المرحلة 1: سجل تعديل النقاط\n";
 $subj = (int) $plan[0]['id'];
-$entry = ['class_id' => $college['id'], 'subject_id' => $subj, 'term' => 'الأول', 'eval' => 'امتحان'];
-$logCount = static fn() => (int) q('SELECT COUNT(*) AS n FROM grade_log WHERE student_id = ? AND subject_id = ?', [$students[3], $subj])[0]['n'];
+$entry = ['class_id' => $college['id'], 'subject_id' => $subj, 'term' => '1', 'eval' => 'امتحان'];
+$logCount = static fn() => (int) q('SELECT COUNT(*) AS n FROM grade_log WHERE enrollment_id = ? AND subject_id = ?', [$enr[$students[3]], $subj])[0]['n'];
 $n0 = $logCount();
 check($n0 > 0, 'الإدخال الأول للدرجات مسجّل (القديمة فارغة)');
 $surv->get('/results/entry?class_id=' . $college['id']);
-$surv->post('/results/entry', $entry + ['score' => [$students[2] => '12', $students[3] => '15.5']]);   // نفس القيم ⇒ لا سطر جديد
+$surv->post('/results/entry', $entry + ['score' => [$enr[$students[2]] => '12', $enr[$students[3]] => '15.5']]);   // نفس القيم ⇒ لا سطر جديد
 check($logCount() === $n0, 'حفظ نفس الدرجة لا يضيف سطراً');
-$surv->post('/results/entry', $entry + ['score' => [$students[2] => '12', $students[3] => '14']]);
-$last = q('SELECT g.*, u.username FROM grade_log g LEFT JOIN users u ON u.id = g.user_id WHERE g.student_id = ? AND g.subject_id = ? ORDER BY g.id DESC LIMIT 1', [$students[3], $subj])[0];
+$surv->post('/results/entry', $entry + ['score' => [$enr[$students[2]] => '12', $enr[$students[3]] => '14']]);
+$last = q('SELECT g.*, u.username FROM grade_log g LEFT JOIN users u ON u.id = g.user_id WHERE g.enrollment_id = ? AND g.subject_id = ? ORDER BY g.id DESC LIMIT 1', [$enr[$students[3]], $subj])[0];
 check((float) $last['old_score'] === 15.5 && (float) $last['new_score'] === 14.0 && $last['username'] === 'surv'
-    && $last['exam_type'] === 'امتحان' && $last['term'] === 'الأول' && $last['created_at'] !== '', 'التعديل مسجّل: 15.5 ← 14 بواسطة المراقب مع الوقت');
-$surv->post('/results/entry', $entry + ['score' => [$students[2] => '12', $students[3] => '']]);
-$last = q('SELECT * FROM grade_log WHERE student_id = ? AND subject_id = ? ORDER BY id DESC LIMIT 1', [$students[3], $subj])[0];
+    && $last['exam_type'] === 'امتحان' && (int) $last['term'] === 1 && $last['created_at'] !== '', 'التعديل مسجّل: 15.5 ← 14 بواسطة المراقب مع الوقت');
+$surv->post('/results/entry', $entry + ['score' => [$enr[$students[2]] => '12', $enr[$students[3]] => '']]);
+$last = q('SELECT * FROM grade_log WHERE enrollment_id = ? AND subject_id = ? ORDER BY id DESC LIMIT 1', [$enr[$students[3]], $subj])[0];
 check((float) $last['old_score'] === 14.0 && $last['new_score'] === null, 'الحذف مسجّل: 14 ← فارغ');
-$surv->post('/results/entry', $entry + ['score' => [$students[2] => '12', $students[3] => '15.5']]);   // إرجاع القيمة
+$surv->post('/results/entry', $entry + ['score' => [$enr[$students[2]] => '12', $enr[$students[3]] => '15.5']]);   // إرجاع القيمة
 $admin->get('/results/log?student_id=' . $students[3]);
 check(str_contains($admin->last, '15.5 ← 14') || str_contains($admin->last, '15.50 ← 14'), 'صفحة السجل تعرض القديمة ← الجديدة');
 $surv->get('/results/log', 403);
@@ -48,5 +48,5 @@ $roll = ['class_id' => $primary['id'], 'date' => date('Y-m-d'), 'period' => 'ا�
 $surv->get('/attendance/roll?class_id=' . $primary['id']);
 $surv->post('/attendance/roll', $roll + ['status' => [$students[0] => 'absent', $students[1] => 'present']]);
 $surv->post('/attendance/roll', $roll + ['status' => [$students[0] => 'late', $students[1] => 'present']]);
-$rows = q('SELECT status FROM attendance_students WHERE student_id = ? AND date = ? AND period = ?', [$students[0], $roll['date'], $roll['period']]);
+$rows = q('SELECT status FROM attendance_students WHERE enrollment_id = ? AND date = ? AND period = ?', [$enr[$students[0]], $roll['date'], $roll['period']]);
 check(count($rows) === 1 && $rows[0]['status'] === 'late', 'حفظ الحصة مرتين ⇒ سجل واحد بآخر حالة');

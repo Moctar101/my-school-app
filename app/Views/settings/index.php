@@ -51,7 +51,7 @@
         <div class="form-text">2 تعني: معدل المادة = (معدل الفرضين + الامتحان × 2) ÷ 3</div></div>
       <div class="col-12"><span class="form-label d-block">وزن كل فصل في المعدل السنوي</span>
         <div class="row g-2">
-          <?php foreach (['الأول', 'الثاني', 'الثالث'] as $i => $t): ?>
+          <?php foreach (array_values(App\Models\Result::TERMS) as $i => $t): ?>
             <div class="col-4"><label class="form-label small" for="tw<?= $i + 1 ?>">الفصل <?= e($t) ?></label>
               <input class="form-control num" type="number" step="0.5" min="0" max="5" id="tw<?= $i + 1 ?>" name="term_w<?= $i + 1 ?>" value="<?= e($s['term_w' . ($i + 1)]) ?>"></div>
           <?php endforeach; ?>
@@ -60,7 +60,15 @@
     </div>
   </fieldset>
   <fieldset>
-    <legend>رسائل واتساب للأولياء</legend>
+    <legend>الأرشيف</legend>
+    <div class="row g-3">
+      <div class="col-md-4"><label class="form-label" for="pad">الحذف النهائي بعد الأرشفة بـ (يوماً)</label>
+        <input class="form-control num" type="number" min="0" max="3650" id="pad" name="purge_after_days" value="<?= e($s['purge_after_days']) ?>">
+        <div class="form-text">التلميذ أو الموظف المؤرشف يبقى بكل سجله. بعد هذه المدة يستطيع المدير حذفه نهائياً، إلا إن كانت له دفعات أو رواتب.</div></div>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>رسائل واتساب لأولياء الأمور</legend>
     <p class="form-text mt-0">تُفتح الرسالة جاهزة في واتساب على هاتفك أو حاسوبك (دون أي اشتراك). المتغيرات المتاحة:
       <code>{guardian}</code> <code>{student}</code> <code>{class}</code> <code>{months}</code> <code>{amount}</code> <code>{date}</code> <code>{school}</code></p>
     <div class="row g-3">

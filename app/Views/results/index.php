@@ -22,7 +22,7 @@ $fmt = static fn($v) => $v === null ? '—' : num($v, $v == (int) $v ? 0 : 2);
     <?php foreach ($classes as $c): ?><option value="<?= (int) $c['id'] ?>"<?= selected($c['id'], $class['id'] ?? '') ?>><?= e($c['name']) ?></option><?php endforeach; ?>
   </select>
   <select name="term" class="form-select" data-autosubmit aria-label="الفصل">
-    <?php foreach ($terms as $t): ?><option value="<?= e($t) ?>"<?= selected($t, $term) ?>>الفصل <?= e($t) ?></option><?php endforeach; ?>
+    <?php foreach ($terms as $t => $tl): ?><option value="<?= (int) $t ?>"<?= selected($t, $term) ?>>الفصل <?= e($tl) ?></option><?php endforeach; ?>
   </select>
 </form>
 

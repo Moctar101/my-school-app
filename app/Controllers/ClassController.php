@@ -13,6 +13,7 @@ use App\Models\ClassRoom;
 use App\Models\Curriculum;
 use App\Models\Result;
 use App\Models\SchoolYear;
+use App\Models\Student;
 
 /** إدارة الأقسام والسنوات الدراسية */
 final class ClassController extends Controller
@@ -106,19 +107,23 @@ final class ClassController extends Controller
     public function destroy(int $id): void
     {
         $c = ClassRoom::find($id) ?? $this->notFound();
-        $n = (int) DB::value('SELECT COUNT(*) FROM students WHERE class_id = ? AND school_id = ?', [$id, sid()]);
+        $n = (int) DB::value('SELECT COUNT(*) FROM enrollments WHERE class_id = ? AND school_id = ?', [$id, sid()]);
         if ($n > 0) {
-            $this->flash('warning', "لا يمكن حذف قسم فيه {$n} تلميذ. انقل التلاميذ أولاً.");
+            $this->flash('warning', "لا يمكن حذف قسم فيه {$n} تسجيل. انقل التلاميذ أولاً.");
             $this->back('/classes');
         }
-        DB::run('DELETE FROM Results WHERE class_id = ? AND school_id = ?', [$id, sid()]);
         DB::delete('classes', $id);
         Audit::log('delete', 'class', $id, ['name' => $c['name']]);
         $this->flash('success', 'تم حذف القسم.');
         $this->redirect('/classes', ['year_id' => $c['school_year_id']]);
     }
 
-    /** نقل/ترحيل كل تلاميذ قسم إلى قسم آخر (مثلاً عند بداية سنة جديدة) */
+    /**
+     * نقل أو ترحيل تلاميذ قسم:
+     *  - إلى قسم من نفس السنة = نقل (يتغير قسم التسجيل نفسه، وتبقى الدرجات والدفعات معه).
+     *  - إلى قسم من سنة أخرى = ترحيل: تسجيل جديد في السنة الجديدة، ويبقى تسجيل السنة الماضية
+     *    بقسمه ونتائجه ودفعاته كما هو، مع حفظ قرار نهاية السنة (ينتقل / يعيد) ومعدله.
+     */
     public function move(int $id): void
     {
         $from = ClassRoom::find($id) ?? $this->notFound();
@@ -127,32 +132,65 @@ final class ClassController extends Controller
             $this->flash('danger', 'اختر قسماً مختلفاً للنقل إليه.');
             $this->back('/classes');
         }
+        $sameYear = (int) $to['school_year_id'] === (int) $from['school_year_id'];
         $who = in_array($_POST['who'] ?? 'all', ['passed', 'failed'], true) ? $_POST['who'] : 'all';
-        if ($who === 'all') {
-            $n = DB::run("UPDATE students SET class_id = ? WHERE class_id = ? AND school_id = ? AND status <> 'inactive'", [(int) $to['id'], $id, sid()])->rowCount();
-        } else {
-            // الترحيل حسب قرار النتائج السنوية (ينتقل / يعيد)؛ من لا قرار له يبقى في قسمه
-            // القرار لا يوجد إلا باكتمال الفصول الثلاثة؛ من لم يكتمل يبقى في قسمه
-            $want = $who === 'passed' ? 'ينتقل' : 'يعيد';
-            $ids = [];
-            $pending = 0;
+
+        // القرارات السنوية (تُحسب مرة واحدة): enrollment_id => [decision, avg]
+        $annual = [];
+        $pending = 0;
+        if ($who !== 'all' || !$sameYear) {
             foreach (Result::annual($from)['rows'] as $r) {
+                $annual[(int) $r['student']['enrollment_id']] = $r;
                 if ($r['decision'] === null) {
                     $pending++;
-                } elseif ($r['decision'] === $want) {
-                    $ids[] = (int) $r['student']['id'];
                 }
             }
-            if (!$ids && $pending > 0) {
-                $this->flash('warning', "لم يُنقل أحد: نتائج الفصول الثلاثة لم تكتمل لـ {$pending} تلميذ في «{$from['name']}». أكمل إدخال الدرجات أولاً.");
-                $this->back('/classes');
-            }
-            $n = $ids ? DB::run('UPDATE students SET class_id = ? WHERE school_id = ? AND class_id = ? AND id IN (' . DB::placeholders($ids) . ')',
-                [(int) $to['id'], sid(), $id, ...$ids])->rowCount() : 0;
         }
-        Audit::log('update', 'class', $id, ['moved_to' => $to['id'], 'count' => $n, 'who' => $who]);
-        $msg = "تم نقل {$n} تلميذ من «{$from['name']}» إلى «{$to['name']} — {$to['year_name']}».";
-        if (!empty($pending)) {
+        $want = $who === 'passed' ? 'ينتقل' : ($who === 'failed' ? 'يعيد' : null);
+        $selected = [];
+        foreach (Student::byClass($id) as $st) {
+            $r = $annual[(int) $st['enrollment_id']] ?? null;
+            if ($want === null || ($r && $r['decision'] === $want)) {
+                $selected[] = $st;
+            }
+        }
+        if (!$selected && $want !== null && $pending > 0) {
+            $this->flash('warning', "لم يُنقل أحد: نتائج الفصول الثلاثة لم تكتمل لـ {$pending} تلميذ في «{$from['name']}». أكمل إدخال الدرجات أولاً.");
+            $this->back('/classes');
+        }
+
+        $n = 0;
+        $already = 0;
+        DB::transaction(static function () use ($selected, $annual, $to, $sameYear, &$n, &$already) {
+            foreach ($selected as $st) {
+                $enrId = (int) $st['enrollment_id'];
+                if ($sameYear) {
+                    DB::update('enrollments', ['class_id' => (int) $to['id']], $enrId);
+                    $n++;
+                    continue;
+                }
+                // حفظ قرار نهاية السنة في تسجيل السنة الماضية
+                $r = $annual[$enrId] ?? null;
+                if ($r && $r['decision'] !== null) {
+                    DB::update('enrollments', ['decision' => array_search($r['decision'], Result::DECISIONS, true) ?: null,
+                        'annual_avg' => $r['avg']], $enrId);
+                }
+                if (Student::enrollment((int) $st['id'], (int) $to['school_year_id'])) {
+                    $already++;
+                    continue;
+                }
+                // الرسوم الخاصة (تخفيض/إعفاء) تُنقل مع التلميذ إلى السنة الجديدة
+                DB::insert('enrollments', ['student_id' => (int) $st['id'], 'school_year_id' => (int) $to['school_year_id'],
+                    'class_id' => (int) $to['id'], 'monthly_fee' => $st['monthly_fee'], 'fee_note' => $st['fee_note']]);
+                $n++;
+            }
+        });
+        Audit::log('update', 'class', $id, ['moved_to' => $to['id'], 'count' => $n, 'who' => $who, 'same_year' => $sameYear]);
+        $msg = ($sameYear ? "تم نقل {$n} تلميذ" : "تم ترحيل {$n} تلميذ") . " من «{$from['name']}» إلى «{$to['name']} — {$to['year_name']}».";
+        if ($already) {
+            $msg .= " {$already} مسجلون مسبقاً في تلك السنة.";
+        }
+        if ($pending && $want !== null) {
             $msg .= " وبقي {$pending} تلميذ لم تكتمل نتائجهم.";
         }
         $this->flash('success', $msg);
@@ -173,6 +211,10 @@ final class ClassController extends Controller
         if ($err) {
             $this->flash('danger', implode("\n", $err));
             $this->back('/classes');
+        }
+        // تثبيت السنة الحالية قبل الإضافة: سنة جديدة لا تصبح «حالية» إلا بطلب صريح
+        if (!(int) Settings::get('current_year_id', 0) && SchoolYear::currentId()) {
+            Settings::set('current_year_id', (string) SchoolYear::currentId());
         }
         $id = DB::insert('school_years', ['name' => $d['name'], 'start_year' => $d['start_year']]);
         if (!empty($_POST['copy_classes_from'])) {

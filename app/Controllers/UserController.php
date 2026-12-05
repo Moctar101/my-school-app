@@ -33,7 +33,8 @@ final class UserController extends Controller
 
     private function usernameTaken(string $username, int $exceptId = 0): bool
     {
-        return (int) DB::value('SELECT COUNT(*) FROM users WHERE username = ? AND id <> ?', [$username, $exceptId]) > 0;
+        // اسم المستخدم فريد داخل المدرسة فقط (الدخول برمز المدرسة + اسم المستخدم)
+        return (int) DB::value('SELECT COUNT(*) FROM users WHERE school_id = ? AND username = ? AND id <> ?', [sid(), $username, $exceptId]) > 0;
     }
 
     public function store(): void

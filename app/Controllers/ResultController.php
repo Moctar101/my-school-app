@@ -18,7 +18,7 @@ final class ResultController extends Controller
         $classes = ClassRoom::forYear();
         $classId = $this->queryInt('class_id', (int) ($classes[0]['id'] ?? 0));
         $class = $classId ? ClassRoom::find($classId) : null;
-        $term = in_array($this->query('term'), Result::TERMS, true) ? $this->query('term') : Result::TERMS[0];
+        $term = Result::term($this->query('term')) ?? 1;
         return [$classes, $class, $term];
     }
 
@@ -65,13 +65,13 @@ final class ResultController extends Controller
         $students = $class ? Student::byClass((int) $class['id']) : [];
         $existing = [];
         if ($class && $subject && $students) {
-            $ids = array_map(static fn($st) => (int) $st['id'], $students);
+            $ids = array_map(static fn($st) => (int) $st['enrollment_id'], $students);
             foreach (DB::all(
-                'SELECT student_id, score, note FROM Results WHERE student_id IN (' . DB::placeholders($ids) . ') AND subject_id = ? AND term = ? AND exam_type = ?
-                 AND academic_year_id = ? AND school_id = ?',
-                [...$ids, $subjectId, $term, $eval, (int) $class['school_year_id'], sid()]
+                'SELECT enrollment_id, score, note FROM results WHERE enrollment_id IN (' . DB::placeholders($ids) . ') AND subject_id = ? AND term = ? AND exam_type = ?
+                 AND school_id = ?',
+                [...$ids, $subjectId, $term, $eval, sid()]
             ) as $r) {
-                $existing[(int) $r['student_id']] = $r;
+                $existing[(int) $r['enrollment_id']] = $r;
             }
         }
         $this->view('results/entry', [
@@ -93,7 +93,7 @@ final class ResultController extends Controller
     {
         $class = ClassRoom::find((int) ($_POST['class_id'] ?? 0));
         $subjectId = (int) ($_POST['subject_id'] ?? 0);
-        $term = (string) ($_POST['term'] ?? '');
+        $term = Result::term($_POST['term'] ?? null);
         $eval = (string) ($_POST['eval'] ?? '');
         $subject = null;
         foreach ($class ? Curriculum::planForClass($class) : [] as $s) {
@@ -101,49 +101,28 @@ final class ResultController extends Controller
                 $subject = $s;
             }
         }
-        if (!$class || !$subject || !in_array($term, Result::TERMS, true) || !in_array($eval, Curriculum::evaluations($class['level_code']), true)) {
+        if (!$class || !$subject || $term === null || !in_array($eval, Curriculum::evaluations($class['level_code']), true)) {
             $this->flash('danger', 'بيانات غير صالحة.');
             $this->redirect('/results/entry');
         }
-        $yearId = (int) $class['school_year_id'];
         $max = $this->maxFor($class, $subject);
-        $valid = array_map('intval', array_column(Student::byClass((int) $class['id']), 'id'));
+        // المفاتيح في النموذج = معرّفات التسجيل في هذا القسم فقط
+        $valid = array_map('intval', array_column(Student::byClass((int) $class['id']), 'enrollment_id'));
         $scores = is_array($_POST['score'] ?? null) ? $_POST['score'] : [];
         $notes = is_array($_POST['note'] ?? null) ? $_POST['note'] : [];
         $bad = 0;
         $saved = 0;
 
-        DB::transaction(function () use ($valid, $scores, $notes, $max, $class, $subjectId, $term, $eval, $yearId, &$bad, &$saved) {
-            foreach ($valid as $stId) {
-                $raw = is_string($scores[$stId] ?? null) ? str_replace(',', '.', trim($scores[$stId])) : '';
-                $note = is_string($notes[$stId] ?? null) ? mb_substr(trim($notes[$stId]), 0, 255) : '';
-                $existing = DB::one(
-                    'SELECT id, score FROM Results WHERE student_id = ? AND subject_id = ? AND term = ? AND exam_type = ? AND academic_year_id = ? AND school_id = ?',
-                    [$stId, $subjectId, $term, $eval, $yearId, sid()]
-                );
-                $old = $existing ? round((float) $existing['score'], 2) : null;
-                if ($raw === '') {
-                    if ($existing) {
-                        DB::delete('Results', (int) $existing['id']);
-                        self::logChange($stId, $subjectId, $yearId, $term, $eval, $old, null);
-                    }
-                    continue;
-                }
-                if (!is_numeric($raw) || (float) $raw < 0 || (float) $raw > $max) {
+        DB::transaction(function () use ($valid, $scores, $notes, $max, $subjectId, $term, $eval, &$bad, &$saved) {
+            foreach ($valid as $enrId) {
+                $raw = is_string($scores[$enrId] ?? null) ? str_replace(',', '.', trim($scores[$enrId])) : '';
+                $note = is_string($notes[$enrId] ?? null) ? mb_substr(trim($notes[$enrId]), 0, 255) : '';
+                $r = self::saveScore($enrId, $subjectId, $term, $eval, $raw, $note, $max);
+                if ($r === false) {
                     $bad++;
-                    continue;
+                } elseif ($r === true) {
+                    $saved++;
                 }
-                $row = ['score' => round((float) $raw, 2), 'note' => $note ?: null, 'class_id' => (int) $class['id']];
-                if ($old === null || abs($old - $row['score']) > 0.001) {
-                    self::logChange($stId, $subjectId, $yearId, $term, $eval, $old, $row['score']);
-                }
-                if ($existing) {
-                    DB::update('Results', $row, (int) $existing['id']);
-                } else {
-                    DB::insert('Results', $row + ['student_id' => $stId, 'subject_id' => $subjectId,
-                        'academic_year_id' => $yearId, 'term' => $term, 'exam_type' => $eval]);
-                }
-                $saved++;
             }
         });
         Audit::log('update', 'result', $subjectId, ['class_id' => $class['id'], 'term' => $term, 'eval' => $eval, 'saved' => $saved]);
@@ -161,11 +140,44 @@ final class ResultController extends Controller
         $this->redirect('/results/entry', $q);
     }
 
+    /**
+     * حفظ نقطة واحدة مع سجل التعديل. النص الفارغ يحذف النقطة.
+     * @return bool|null true = حُفظت، false = غير صالحة، null = لا شيء (فارغة)
+     */
+    public static function saveScore(int $enrId, int $subjectId, int $term, string $eval, string $raw, string $note, float $max): ?bool
+    {
+        $existing = DB::one(
+            'SELECT id, score FROM results WHERE enrollment_id = ? AND subject_id = ? AND term = ? AND exam_type = ? AND school_id = ?',
+            [$enrId, $subjectId, $term, $eval, sid()]
+        );
+        $old = $existing ? round((float) $existing['score'], 2) : null;
+        if ($raw === '') {
+            if ($existing) {
+                DB::delete('results', (int) $existing['id']);
+                self::logChange($enrId, $subjectId, $term, $eval, $old, null);
+            }
+            return null;
+        }
+        if (!is_numeric($raw) || (float) $raw < 0 || (float) $raw > $max) {
+            return false;
+        }
+        $row = ['score' => round((float) $raw, 2), 'note' => $note ?: null, 'updated_by' => \App\Core\Auth::id()];
+        if ($old === null || abs($old - $row['score']) > 0.001) {
+            self::logChange($enrId, $subjectId, $term, $eval, $old, $row['score']);
+        }
+        if ($existing) {
+            DB::update('results', $row, (int) $existing['id']);
+        } else {
+            DB::insert('results', $row + ['enrollment_id' => $enrId, 'subject_id' => $subjectId, 'term' => $term, 'exam_type' => $eval]);
+        }
+        return true;
+    }
+
     /** سطر في سجل تعديل النقاط: (التلميذ، المادة، التقييم، القديم ← الجديد، المستخدم، الوقت) */
-    private static function logChange(int $studentId, int $subjectId, int $yearId, string $term, string $eval, ?float $old, ?float $new): void
+    private static function logChange(int $enrId, int $subjectId, int $term, string $eval, ?float $old, ?float $new): void
     {
         DB::insert('grade_log', [
-            'student_id' => $studentId, 'subject_id' => $subjectId, 'academic_year_id' => $yearId, 'term' => $term,
+            'enrollment_id' => $enrId, 'subject_id' => $subjectId, 'term' => $term,
             'exam_type' => $eval, 'old_score' => $old, 'new_score' => $new, 'user_id' => \App\Core\Auth::id(),
             'ip' => client_ip(), 'created_at' => date('Y-m-d H:i:s'),
         ]);
@@ -180,20 +192,20 @@ final class ResultController extends Controller
         $w = ['g.school_id = ?'];
         $p = [sid()];
         if ($studentId) {
-            $w[] = 'g.student_id = ?';
+            $w[] = 'e.student_id = ?';
             $p[] = $studentId;
         } elseif ($classId) {
-            $w[] = 's.class_id = ?';
+            $w[] = 'e.class_id = ?';
             $p[] = $classId;
         }
         $where = implode(' AND ', $w);
-        $from = 'FROM grade_log g JOIN students s ON s.id = g.student_id AND s.school_id = g.school_id
-                 LEFT JOIN subjects sub ON sub.id = g.subject_id LEFT JOIN users u ON u.id = g.user_id';
+        $from = 'FROM grade_log g JOIN enrollments e ON e.id = g.enrollment_id JOIN students s ON s.id = e.student_id
+                 JOIN classes c ON c.id = e.class_id LEFT JOIN subjects sub ON sub.id = g.subject_id LEFT JOIN users u ON u.id = g.user_id';
         $pg = new \App\Core\Paginator((int) DB::value("SELECT COUNT(*) $from WHERE $where", $p), 50);
         $this->view('results/log', [
             'pageTitle' => 'سجل تعديل النقاط', 'classes' => $classes, 'classId' => $classId, 'pg' => $pg,
             'student' => $studentId ? Student::find($studentId) : null,
-            'rows' => DB::all("SELECT g.*, s.full_name, sub.name_ar AS subject_name, u.full_name AS user_name, u.username
+            'rows' => DB::all("SELECT g.*, e.student_id, s.full_name, c.name AS class_name, sub.name_ar AS subject_name, u.full_name AS user_name, u.username
                                $from WHERE $where ORDER BY g.id DESC LIMIT ? OFFSET ?", [...$p, $pg->perPage, $pg->offset()]),
         ]);
     }
@@ -202,11 +214,15 @@ final class ResultController extends Controller
     public function transcript(int $id): void
     {
         $student = Student::find($id) ?? $this->notFound('التلميذ غير موجود.');
-        $class = ClassRoom::find((int) $student['class_id']) ?? $this->notFound();
-        $term = in_array($this->query('term'), Result::TERMS, true) ? $this->query('term') : Result::TERMS[0];
+        // كشف سنة سابقة: ?year_id=… (التسجيل في تلك السنة)، وإلا التسجيل المرجعي
+        $yearId = $this->queryInt('year_id', (int) ($student['school_year_id'] ?? 0));
+        $enr = Student::enrollment($id, $yearId) ?? $this->notFound('التلميذ غير مسجل في تلك السنة.');
+        $class = ClassRoom::find((int) $enr['class_id']) ?? $this->notFound();
+        $year = \App\Models\SchoolYear::find($yearId);
+        $term = Result::term($this->query('term')) ?? 1;
         $termData = [];
         $current = null;
-        foreach (Result::TERMS as $t) {
+        foreach (array_keys(Result::TERMS) as $t) {
             $sheet = Result::classSheet($class, $t);
             foreach ($sheet['rows'] as $row) {
                 if ((int) $row['student']['id'] === $id) {
@@ -222,18 +238,16 @@ final class ResultController extends Controller
             array_map(static fn($r) => $r['avg'], $termData),
             array_map(static fn($r) => $r['incomplete'], $termData)
         ));
-        // غيابات السنة الدراسية للقسم فقط (كانت تُحسب كل الغيابات منذ التسجيل)
-        $year = \App\Models\SchoolYear::find((int) $class['school_year_id']);
-        [$yFrom, $yTo] = \App\Models\SchoolYear::range($year);
+        // غيابات تلك السنة الدراسية فقط (الغياب مرتبط بالتسجيل السنوي)
         $absences = (int) DB::value(
-            "SELECT COUNT(*) FROM attendance_students WHERE student_id = ? AND school_id = ? AND status <> 'late' AND date BETWEEN ? AND ?",
-            [$id, sid(), $yFrom, $yTo]
+            "SELECT COUNT(*) FROM attendance_students WHERE enrollment_id = ? AND school_id = ? AND status <> 'late'",
+            [(int) $enr['id'], sid()]
         );
         $this->view($current['primary'] ? 'results/transcript' : 'results/bulletin', [
             'pageTitle' => 'كشف درجات ' . $student['full_name'], 'student' => $student, 'class' => $class, 'term' => $term,
             'sheet' => $current, 'termData' => $termData, 'mine' => $termData[$term] ?? null, 'general' => $general,
-            'absences' => $absences, 'yearName' => $student['year_name'] ?? '',
-            'showAnnual' => $term === 'الثالث', 'pass' => $current['pass'],
+            'absences' => $absences, 'yearName' => $year['name'] ?? '',
+            'showAnnual' => $term === 3, 'pass' => $current['pass'],
             'decision' => Result::decision($general, (float) $current['pass']),
         ], 'print');
     }

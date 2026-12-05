@@ -38,10 +38,11 @@ final class SalaryController extends Controller
         $f = $this->filters();
         [$w, $p] = $this->where($f);
         $pg = new Paginator((int) DB::value("SELECT COUNT(*) FROM salaries s WHERE $w", $p), 30);
-        $employees = DB::all("SELECT id, full_name, role, salary_type, salary_amount, status FROM employees WHERE school_id = ? ORDER BY status, full_name", [sid()]);
+        $employees = DB::all("SELECT id, full_name, role, salary_type, salary_amount, CASE WHEN archived_at IS NULL THEN 'active' ELSE 'inactive' END AS status
+                              FROM employees WHERE school_id = ? ORDER BY archived_at IS NOT NULL, full_name", [sid()]);
         // الموظفون النشطون الذين لم يُصرف لهم راتب هذا الشهر
         $unpaid = DB::all(
-            "SELECT e.id, e.full_name, e.role, e.salary_amount FROM employees e WHERE e.status = 'active' AND e.school_id = ?
+            "SELECT e.id, e.full_name, e.role, e.salary_amount FROM employees e WHERE e.archived_at IS NULL AND e.school_id = ?
              AND NOT EXISTS (SELECT 1 FROM salaries s WHERE s.employee_id = e.id AND s.date BETWEEN ? AND ?) ORDER BY e.full_name",
             [sid(), date('Y-m-01'), date('Y-m-t')]
         );

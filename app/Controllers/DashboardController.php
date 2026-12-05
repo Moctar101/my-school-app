@@ -23,8 +23,8 @@ final class DashboardController extends Controller
         if (can([Auth::ADMIN, Auth::OBSERVER])) {
             $data['students'] = Student::stats($yearId);
             $absentRows = DB::all(
-                "SELECT s.class_id, COUNT(DISTINCT a.student_id) AS n FROM attendance_students a
-                 JOIN students s ON s.id = a.student_id WHERE a.school_id = ? AND a.date = ? AND a.status <> 'late' GROUP BY s.class_id",
+                "SELECT e.class_id, COUNT(DISTINCT a.enrollment_id) AS n FROM attendance_students a
+                 JOIN enrollments e ON e.id = a.enrollment_id WHERE a.school_id = ? AND a.date = ? AND a.status <> 'late' GROUP BY e.class_id",
                 [sid(), $today]
             );
             $absentByClass = array_column($absentRows, 'n', 'class_id');
@@ -35,7 +35,7 @@ final class DashboardController extends Controller
             }
             unset($c);
             $data['classes'] = $classes;
-            $data['employees'] = (int) DB::value("SELECT COUNT(*) FROM employees WHERE status = 'active' AND school_id = ?", [sid()]);
+            $data['employees'] = (int) DB::value('SELECT COUNT(*) FROM employees WHERE archived_at IS NULL AND school_id = ?', [sid()]);
             $data['rollDone'] = (int) DB::value('SELECT COUNT(*) FROM attendance_students WHERE date = ? AND school_id = ?', [$today, sid()]) > 0;
         }
 

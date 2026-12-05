@@ -120,10 +120,11 @@ foreach ($years as $y) { if ((int) $y['id'] === $yearId) { $sel = $y; } }
     <?= csrf_field() ?>
     <div class="modal-header"><h2 class="modal-title h6" data-title>نقل التلاميذ</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button></div>
     <div class="modal-body">
-      <p class="small text-body-secondary">يُنقل التلاميذ النشطون في هذا القسم إلى القسم المختار. لا تتأثر دفعاتهم ولا نتائجهم السابقة.</p>
+      <p class="small text-body-secondary">قسم من <strong>نفس السنة</strong> = نقل (تبقى درجات التلميذ ودفعاته معه).
+        قسم من <strong>سنة أخرى</strong> = ترحيل: تسجيل جديد في تلك السنة، ويبقى سجل السنة الماضية كاملاً مع قرار نهاية السنة.</p>
       <label class="form-label">من يُنقل؟</label>
       <select class="form-select mb-2" name="who">
-        <option value="all">كل التلاميذ النشطين</option>
+        <option value="all">كل التلاميذ الحاليين</option>
         <option value="passed">الناجحون فقط (قرار «ينتقل» في النتائج السنوية)</option>
         <option value="failed">الراسبون فقط (قرار «يعيد»)</option>
       </select>

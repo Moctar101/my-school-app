@@ -23,7 +23,7 @@ if ($showSalary) { $fields[] = 'salary_type'; $fields[] = 'salary_amount'; }
   <select name="status" class="form-select" data-autosubmit aria-label="الحالة">
     <option value="">كل الحالات</option>
     <option value="active"<?= selected('active', $status) ?>>نشط</option>
-    <option value="inactive"<?= selected('inactive', $status) ?>>غير نشط</option>
+    <option value="inactive"<?= selected('inactive', $status) ?>>مؤرشف</option>
   </select>
 </form>
 
@@ -40,7 +40,7 @@ if ($showSalary) { $fields[] = 'salary_type'; $fields[] = 'salary_amount'; }
         <td data-label="الوظيفة"><?= e($roles[$r['role']] ?? $r['role']) ?><?= $r['specialty'] ? ' · ' . e($r['specialty']) : '' ?><?= $r['level'] ? ' · ' . e($r['level']) : '' ?></td>
         <td data-label="الهاتف"><?php if ($r['phone']): ?><a class="num" href="tel:<?= e($r['phone']) ?>"><?= e($r['phone']) ?></a><?php else: ?>—<?php endif; ?></td>
         <?php if ($showSalary): ?><td data-label="الراتب" class="num"><?= money($r['salary_amount'], false) ?><small class="d-block text-body-secondary"><?= $r['salary_type'] === 'hourly' ? 'للساعة' : 'شهرياً' ?></small></td><?php endif; ?>
-        <td data-label="الحالة"><span class="chip <?= $r['status'] === 'active' ? 'chip-good' : 'chip-muted' ?>"><?= $r['status'] === 'active' ? 'نشط' : 'غير نشط' ?></span></td>
+        <td data-label="الحالة"><span class="chip <?= $r['status'] === 'active' ? 'chip-good' : 'chip-muted' ?>"><?= $r['status'] === 'active' ? 'نشط' : 'مؤرشف' ?></span></td>
         <td class="text-end actions">
           <button class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#employeeModal" title="تعديل"
                   data-fill="<?= json_attr(['_action' => url('/employees/' . $r['id']), '_title' => 'تعديل الموظف'] + array_intersect_key($r, array_flip($fields))) ?>"><i class="bi bi-pencil"></i><span class="d-md-none"> تعديل</span></button>

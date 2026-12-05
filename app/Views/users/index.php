@@ -3,6 +3,8 @@
   <div>
     <h1>المستخدمون</h1>
     <p>المدير: كل الصلاحيات · المراقب: التلاميذ والغياب والنتائج والموظفون · المحاسب: الرسوم والمصاريف والرواتب.</p>
+    <?php $code = (string) (App\Core\Tenant::school()['code'] ?? ''); ?>
+    <p class="small">رمز المدرسة للدخول: <b class="num ltr"><?= e($code) ?></b> · رابط الدخول المباشر: <span class="num ltr"><?= e(url('/login', ['school' => $code])) ?></span></p>
   </div>
   <div class="page-actions">
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal"

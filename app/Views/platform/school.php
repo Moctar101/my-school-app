@@ -12,6 +12,7 @@ $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) 
       <span class="chip"><?= e(App\Models\Curriculum::STAGES[$s['stage']] ?? '') ?></span>
       <?php if ((int) $s['is_exempt']): ?><span class="chip chip-good">معفاة من الاشتراك</span><?php endif; ?>
       <span class="chip num">#<?= (int) $s['id'] ?></span>
+      <span class="chip num ltr" title="رمز الدخول"><i class="bi bi-key"></i> <?= e($s['code']) ?></span>
     </p>
   </div>
   <div class="profile-actions">
@@ -63,6 +64,8 @@ $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) 
     <form method="post" action="<?= e(url('/platform/schools/' . $s['id'])) ?>" class="row g-2">
       <?= csrf_field() ?>
       <div class="col-12"><label class="form-label">الاسم</label><input class="form-control" name="name" required maxlength="150" value="<?= e($s['name']) ?>"></div>
+      <div class="col-12"><label class="form-label">رمز المدرسة (للدخول)</label><input class="form-control num" name="code" required maxlength="20" dir="ltr" pattern="[a-z0-9][a-z0-9\-]{1,18}[a-z0-9]" value="<?= e($s['code']) ?>">
+        <div class="form-text">تغييره يتطلب إبلاغ مستخدمي المدرسة بالرمز الجديد.</div></div>
       <div class="col-12"><label class="form-label">الاسم بالفرنسية</label><input class="form-control" name="name_fr" dir="ltr" maxlength="150" value="<?= e($s['name_fr']) ?>"></div>
       <div class="col-6"><label class="form-label">المدينة</label><input class="form-control" name="city" maxlength="80" value="<?= e($s['city']) ?>"></div>
       <div class="col-6"><label class="form-label">الهاتف</label><input class="form-control num" name="phone" maxlength="40" dir="ltr" value="<?= e($s['phone']) ?>"></div>

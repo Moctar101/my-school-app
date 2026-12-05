@@ -75,7 +75,7 @@ foreach ($employees as $e) { $empData[(int) $e['id']] = ['type' => $e['salary_ty
         <div class="col-12"><label class="form-label">الموظف</label>
           <select class="form-select" name="employee_id" required>
             <option value="">— اختر —</option>
-            <?php foreach ($employees as $e): ?><option value="<?= (int) $e['id'] ?>"><?= e($e['full_name']) ?> (<?= e(employee_role_label($e['role'])) ?>)<?= $e['status'] !== 'active' ? ' — غير نشط' : '' ?></option><?php endforeach; ?>
+            <?php foreach ($employees as $e): ?><option value="<?= (int) $e['id'] ?>"><?= e($e['full_name']) ?> (<?= e(employee_role_label($e['role'])) ?>)<?= $e['status'] !== 'active' ? ' — مؤرشف' : '' ?></option><?php endforeach; ?>
           </select></div>
         <div class="col-6"><label class="form-label">النوع</label><select class="form-select" name="salary_type"><option value="monthly">شهري</option><option value="hourly">بالساعة</option></select></div>
         <div class="col-6"><label class="form-label">المبلغ (أوقية)</label><input class="form-control num" type="number" name="amount" min="1" step="1" required></div>

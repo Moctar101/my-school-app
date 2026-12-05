@@ -8,7 +8,7 @@
 <form method="post" action="<?= e(url('/register')) ?>" class="auth-form" novalidate>
   <?= csrf_field() ?>
   <h2 class="h5 fw-bold mb-1">تسجيل مدرسة جديدة</h2>
-  <p class="small text-body-secondary mb-3">بعد التسجيل تُراجع إدارة المنصة الطلب وتفعّله، ثم تبدأ فترتك التجريبية المجانية.</p>
+  <p class="small text-body-secondary mb-3">يُفعَّل الحساب فوراً بفترة تجريبية مجانية. اختر رمزاً قصيراً لمدرستك: يُطلب عند كل دخول مع اسم المستخدم.</p>
   <div class="hp" aria-hidden="true"><label>الموقع<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 
   <div class="mb-3"><label class="form-label" for="school_name">اسم المدرسة</label>
@@ -21,6 +21,10 @@
     <div class="col-6"><label class="form-label" for="city">المدينة / المقاطعة</label>
       <input class="form-control" id="city" name="city" required maxlength="80" value="<?= e(old('city')) ?>"></div>
   </div>
+  <div class="mb-3"><label class="form-label" for="school_code">رمز المدرسة (للدخول)</label>
+    <input class="form-control" id="school_code" name="school_code" required dir="ltr" autocapitalize="none" spellcheck="false" maxlength="20"
+           pattern="[a-z0-9][a-z0-9\-]{1,18}[a-z0-9]" placeholder="najah" value="<?= e(old('school_code')) ?>">
+    <div class="form-text">حروف لاتينية صغيرة وأرقام، مثل: najah أو elfalah-nkt. يكتبه كل موظفيك عند الدخول.</div></div>
   <div class="mb-3"><label class="form-label" for="phone">هاتف المدرسة</label>
     <input class="form-control" id="phone" name="phone" type="tel" inputmode="tel" required dir="ltr" placeholder="4XXXXXXX" value="<?= e(old('phone')) ?>"></div>
   <hr>

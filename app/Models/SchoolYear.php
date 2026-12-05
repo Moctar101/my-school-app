@@ -11,7 +11,13 @@ final class SchoolYear
     public static function all(): array
     {
         return DB::all('SELECT y.*, (SELECT COUNT(*) FROM classes c WHERE c.school_year_id = y.id) AS classes_count
-                        FROM school_years y WHERE y.school_id = ? ORDER BY y.name DESC', [sid()]);
+                        FROM school_years y WHERE y.school_id = ? ORDER BY y.start_year DESC', [sid()]);
+    }
+
+    /** السنة التالية لسنة (لترحيل التلاميذ) */
+    public static function next(array $year): ?array
+    {
+        return DB::one('SELECT * FROM school_years WHERE school_id = ? AND start_year > ? ORDER BY start_year LIMIT 1', [sid(), (int) $year['start_year']]);
     }
 
     public static function find(int $id): ?array
@@ -30,12 +36,9 @@ final class SchoolYear
         $id = (int) Settings::get('current_year_id', 0);
         $cur = $id ? self::find($id) : null;
         if (!$cur) {
-            // بدون إعداد: السنة التي فيها أكثر التلاميذ، ثم الأحدث
+            // بدون إعداد صالح: الأحدث (التسجيل وإضافة السنوات يثبّتان الإعداد دائماً)
             $cur = DB::one(
-                "SELECT y.* FROM school_years y LEFT JOIN classes c ON c.school_year_id = y.id
-                 LEFT JOIN students s ON s.class_id = c.id
-                 WHERE y.school_id = ? GROUP BY y.id, y.name, y.start_year, y.school_id
-                 ORDER BY COUNT(s.id) DESC, y.id DESC LIMIT 1",
+                'SELECT y.* FROM school_years y WHERE y.school_id = ? ORDER BY y.start_year DESC, y.id DESC LIMIT 1',
                 [sid()]
             );
         }
@@ -53,9 +56,6 @@ final class SchoolYear
         $year ??= self::current();
         if (!empty($year['start_year'])) {
             return (int) $year['start_year'];
-        }
-        if ($year && preg_match('/(20\d{2})/', (string) $year['name'], $m)) {
-            return (int) $m[1];
         }
         $startMonth = (int) Settings::get('year_start_month', 10);
         return (int) date('n') >= $startMonth ? (int) date('Y') : (int) date('Y') - 1;

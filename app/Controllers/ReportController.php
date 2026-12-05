@@ -38,13 +38,13 @@ final class ReportController extends Controller
 
         $byClass = DB::all(
             'SELECT c.name, COUNT(*) AS n, SUM(p.amount) AS total FROM payments p
-             JOIN students s ON s.id = p.student_id JOIN classes c ON c.id = s.class_id
+             JOIN enrollments e ON e.id = p.enrollment_id JOIN classes c ON c.id = e.class_id
              WHERE p.school_id = ? AND p.paid_at BETWEEN ? AND ? GROUP BY c.id, c.name ORDER BY c.name',
             [sid(), $from, $to]
         );
         $byCategory = DB::all(
-            "SELECT COALESCE(category, '') AS category, SUM(amount) AS total FROM expenses
-             WHERE school_id = ? AND date BETWEEN ? AND ? GROUP BY category ORDER BY total DESC",
+            "SELECT COALESCE(ec.name, '') AS category, SUM(x.amount) AS total FROM expenses x LEFT JOIN expense_categories ec ON ec.id = x.category_id
+             WHERE x.school_id = ? AND x.date BETWEEN ? AND ? GROUP BY ec.name ORDER BY total DESC",
             [sid(), $from, $to]
         );
 

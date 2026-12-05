@@ -51,7 +51,7 @@ final class AttendanceController extends Controller
         $w = ['a.school_id = ?', 'a.date BETWEEN ? AND ?'];
         $p = [sid(), $f['from'], $f['to']];
         if ($f['class_id']) {
-            $w[] = 's.class_id = ?';
+            $w[] = 'e.class_id = ?';
             $p[] = $f['class_id'];
         }
         if ($f['status']) {
@@ -70,13 +70,13 @@ final class AttendanceController extends Controller
     {
         $f = $this->filters();
         [$w, $p] = $this->where($f);
-        $base = "FROM attendance_students a JOIN students s ON s.id = a.student_id JOIN classes c ON c.id = s.class_id
+        $base = "FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id JOIN students s ON s.id = e.student_id JOIN classes c ON c.id = e.class_id
                  LEFT JOIN subjects sub ON sub.id = a.subject_id LEFT JOIN users u ON u.id = a.recorded_by WHERE $w";
         $pg = new Paginator((int) DB::value("SELECT COUNT(*) $base", $p), 30);
         $this->view('attendance/index', [
             'pageTitle' => 'سجل الغياب',
             'records'   => DB::all(
-                "SELECT a.*, s.full_name, s.school_number, s.guardian_phone, s.guardian_name, c.name AS class_name, sub.name_ar AS subject_name, u.full_name AS recorded_by_name
+                "SELECT a.*, e.student_id, s.full_name, s.school_number, " . Student::WA_COLS . ", c.name AS class_name, sub.name_ar AS subject_name, u.full_name AS recorded_by_name
                  $base ORDER BY a.date DESC, c.name, s.full_name LIMIT ? OFFSET ?",
                 [...$p, $pg->perPage, $pg->offset()]
             ),
@@ -98,13 +98,13 @@ final class AttendanceController extends Controller
         $periods = self::periodsFor($class);
         $period = in_array($this->query('period'), $periods, true) ? $this->query('period') : $periods[0];
         $students = $class ? Student::byClass($classId) : [];
-        $inactive = $class && !$students ? (int) DB::value('SELECT COUNT(*) FROM students WHERE class_id = ? AND school_id = ?', [$classId, sid()]) : 0;
+        $inactive = $class && !$students ? (int) DB::value('SELECT COUNT(*) FROM enrollments WHERE class_id = ? AND school_id = ?', [$classId, sid()]) : 0;
         $existing = [];
         $subjectId = null;
         if ($class) {
             foreach (DB::all(
-                'SELECT a.student_id, a.note, a.status, a.subject_id FROM attendance_students a
-                 WHERE a.school_id = ? AND a.date = ? AND a.period = ? AND a.student_id IN (SELECT id FROM students WHERE class_id = ?)',
+                'SELECT e.student_id, a.note, a.status, a.subject_id FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id
+                 WHERE a.school_id = ? AND a.date = ? AND a.period = ? AND e.class_id = ?',
                 [sid(), $date, $period, $classId]
             ) as $r) {
                 $existing[(int) $r['student_id']] = $r;
@@ -141,7 +141,8 @@ final class AttendanceController extends Controller
         if ($subjectId && !in_array($subjectId, array_map('intval', array_column(Curriculum::planForClass($class), 'id')), true)) {
             $subjectId = 0;
         }
-        $valid = array_map('intval', array_column(Student::byClass((int) $class['id']), 'id'));
+        // student_id (مفتاح النموذج) => enrollment_id، لتلاميذ هذا القسم فقط
+        $valid = array_map('intval', array_column(Student::byClass((int) $class['id']), 'enrollment_id', 'id'));
         $statuses = is_array($_POST['status'] ?? null) ? $_POST['status'] : [];
         $notes = is_array($_POST['note'] ?? null) ? $_POST['note'] : [];
         $counts = ['absent' => 0, 'excused' => 0, 'late' => 0];
@@ -149,22 +150,22 @@ final class AttendanceController extends Controller
         DB::transaction(function () use ($valid, $statuses, $notes, $d, $subjectId, &$counts) {
             if ($valid) {
                 DB::run(
-                    'DELETE FROM attendance_students WHERE school_id = ? AND date = ? AND period = ? AND student_id IN (' . DB::placeholders($valid) . ')',
-                    [sid(), $d['date'], $d['period'], ...$valid]
+                    'DELETE FROM attendance_students WHERE school_id = ? AND date = ? AND period = ? AND enrollment_id IN (' . DB::placeholders($valid) . ')',
+                    [sid(), $d['date'], $d['period'], ...array_values($valid)]
                 );
             }
-            foreach ($valid as $stId) {
+            foreach ($valid as $stId => $enrId) {
                 $st = is_string($statuses[$stId] ?? null) ? $statuses[$stId] : 'present';
                 if (!array_key_exists($st, self::STATUSES)) {
                     continue;
                 }
                 $note = is_string($notes[$stId] ?? null) ? mb_substr(trim($notes[$stId]), 0, 255) : '';
-                // إدراج أو تحديث: القيد الفريد (تلميذ، تاريخ، فترة) يمنع التكرار حتى مع نقرتين متزامنتين
+                // إدراج أو تحديث: القيد الفريد (تسجيل، تاريخ، فترة) يمنع التكرار حتى مع نقرتين متزامنتين
                 DB::run(
-                    'INSERT INTO attendance_students (school_id, student_id, date, period, status, subject_id, note, recorded_by)
+                    'INSERT INTO attendance_students (school_id, enrollment_id, date, period, status, subject_id, note, recorded_by)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                      ON DUPLICATE KEY UPDATE status = VALUES(status), subject_id = VALUES(subject_id), note = VALUES(note), recorded_by = VALUES(recorded_by)',
-                    [sid(), $stId, $d['date'], $d['period'], $st, $subjectId ?: null, $note ?: null, Auth::id()]
+                    [sid(), $enrId, $d['date'], $d['period'], $st, $subjectId ?: null, $note ?: null, Auth::id()]
                 );
                 $counts[$st]++;
             }
@@ -179,7 +180,7 @@ final class AttendanceController extends Controller
     {
         $r = DB::find('attendance_students', $id) ?? $this->notFound();
         DB::delete('attendance_students', $id);
-        Audit::log('delete', 'attendance', $id, ['student_id' => $r['student_id'], 'date' => $r['date']]);
+        Audit::log('delete', 'attendance', $id, ['enrollment_id' => $r['enrollment_id'], 'date' => $r['date']]);
         $this->flash('success', 'تم حذف السجل.');
         $this->back('/attendance');
     }
@@ -190,7 +191,7 @@ final class AttendanceController extends Controller
         [$w, $p] = $this->where($f);
         $rows = DB::all(
             "SELECT a.date, a.period, a.status, a.note, s.full_name, s.school_number, c.name AS class_name, sub.name_ar AS subject_name
-             FROM attendance_students a JOIN students s ON s.id = a.student_id JOIN classes c ON c.id = s.class_id
+             FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id JOIN students s ON s.id = e.student_id JOIN classes c ON c.id = e.class_id
              LEFT JOIN subjects sub ON sub.id = a.subject_id WHERE $w ORDER BY a.date DESC",
             $p
         );
@@ -222,9 +223,9 @@ final class AttendanceController extends Controller
         $counts = [];
         if ($class) {
             foreach (DB::all(
-                "SELECT a.student_id, a.status, COUNT(DISTINCT a.date) AS days, COUNT(*) AS n FROM attendance_students a
-                 JOIN students s ON s.id = a.student_id
-                 WHERE a.school_id = ? AND s.class_id = ? AND a.date BETWEEN ? AND ? GROUP BY a.student_id, a.status",
+                "SELECT e.student_id, a.status, COUNT(DISTINCT a.date) AS days, COUNT(*) AS n FROM attendance_students a
+                 JOIN enrollments e ON e.id = a.enrollment_id
+                 WHERE a.school_id = ? AND e.class_id = ? AND a.date BETWEEN ? AND ? GROUP BY e.student_id, a.status",
                 [sid(), $classId, $from, $to]
             ) as $r) {
                 $counts[(int) $r['student_id']][$r['status']] = ['days' => (int) $r['days'], 'n' => (int) $r['n']];
@@ -242,12 +243,14 @@ final class AttendanceController extends Controller
         $student = Student::find($id) ?? $this->notFound();
         $rows = DB::all(
             'SELECT a.*, sub.name_ar AS subject_name FROM attendance_students a LEFT JOIN subjects sub ON sub.id = a.subject_id
-             WHERE a.student_id = ? AND a.school_id = ? AND a.date BETWEEN ? AND ? ORDER BY a.date, a.period',
+             JOIN enrollments e ON e.id = a.enrollment_id
+             WHERE e.student_id = ? AND a.school_id = ? AND a.date BETWEEN ? AND ? ORDER BY a.date, a.period',
             [$id, sid(), $from, $to]
         );
+        $g = primary_guardian($student);
         $dates = array_values(array_unique(array_map(static fn($r) => $r['date'], array_filter($rows, static fn($r) => $r['status'] !== 'excused'))));
-        $wa = $dates ? wa_link($student['guardian_phone'], fill_template((string) \App\Core\Settings::get('wa_absence'), [
-            'guardian' => $student['guardian_name'] ?: '', 'student' => $student['full_name'], 'class' => $student['class_name'],
+        $wa = $dates ? wa_link($g['phone'], fill_template((string) \App\Core\Settings::get('wa_absence'), [
+            'guardian' => $g['name'], 'student' => $student['full_name'], 'class' => $student['class_name'],
             'date' => implode('، ', $dates), 'school' => \App\Core\Settings::get('school_name', ''),
         ])) : null;
         $this->view('attendance/notice', ['pageTitle' => 'إشعار غياب', 'student' => $student, 'rows' => $rows, 'month' => $month,
@@ -261,7 +264,7 @@ final class AttendanceController extends Controller
     {
         $date = $this->queryDate('date') ?? today();
         [$month, $from, $to] = $this->month();
-        $employees = DB::all("SELECT id, full_name, role, phone FROM employees WHERE school_id = ? AND status = 'active' ORDER BY role, full_name", [sid()]);
+        $employees = DB::all('SELECT id, full_name, role, phone FROM employees WHERE school_id = ? AND archived_at IS NULL ORDER BY role, full_name', [sid()]);
         $existing = [];
         foreach (DB::all('SELECT employee_id, status, note FROM staff_attendance WHERE school_id = ? AND date = ?', [sid(), $date]) as $r) {
             $existing[(int) $r['employee_id']] = $r;
@@ -289,7 +292,7 @@ final class AttendanceController extends Controller
             $this->flash('danger', implode("\n", $err));
             $this->redirect('/attendance/staff');
         }
-        $valid = array_map('intval', array_column(DB::all("SELECT id FROM employees WHERE school_id = ? AND status = 'active'", [sid()]), 'id'));
+        $valid = array_map('intval', array_column(DB::all('SELECT id FROM employees WHERE school_id = ? AND archived_at IS NULL', [sid()]), 'id'));
         $statuses = is_array($_POST['status'] ?? null) ? $_POST['status'] : [];
         $notes = is_array($_POST['note'] ?? null) ? $_POST['note'] : [];
         $n = 0;

@@ -15,7 +15,7 @@
     <?php foreach ($plan as $s): ?><option value="<?= (int) $s['id'] ?>"<?= selected($s['id'], $subject['id'] ?? '') ?>><?= e($s['name_ar']) ?></option><?php endforeach; ?>
   </select>
   <select name="term" class="form-select" data-autosubmit aria-label="الفصل">
-    <?php foreach ($terms as $t): ?><option value="<?= e($t) ?>"<?= selected($t, $term) ?>>الفصل <?= e($t) ?></option><?php endforeach; ?>
+    <?php foreach ($terms as $t => $tl): ?><option value="<?= (int) $t ?>"<?= selected($t, $term) ?>>الفصل <?= e($tl) ?></option><?php endforeach; ?>
   </select>
   <?php if (count($evals) > 1): ?>
   <select name="eval" class="form-select" data-autosubmit aria-label="التقييم">
@@ -38,18 +38,18 @@
   <input type="hidden" name="term" value="<?= e($term) ?>">
   <input type="hidden" name="eval" value="<?= e($eval) ?>">
   <div class="roll-head">
-    <strong><?= e($subject['name_ar']) ?></strong> · <?= e($class['name']) ?> · الفصل <?= e($term) ?> · <?= e(Curriculum::evalLabel($eval)) ?>
+    <strong><?= e($subject['name_ar']) ?></strong> · <?= e($class['name']) ?> · الفصل <?= e(term_label($term)) ?> · <?= e(Curriculum::evalLabel($eval)) ?>
     · الدرجة من <b class="num"><?= num($max) ?></b>
     <?php if (!Curriculum::isPrimary($class['level_code'])): ?> · الضارب <span class="coef-badge num"><?= num($subject['coefficient'], 1) ?></span><?php endif; ?>
   </div>
   <ul class="grade-list">
-    <?php foreach ($students as $i => $s): $ex = $existing[(int) $s['id']] ?? null; ?>
+    <?php foreach ($students as $i => $s): $ex = $existing[(int) $s['enrollment_id']] ?? null; ?>
       <li>
         <span class="roll-num num"><?= $i + 1 ?></span>
         <label class="grade-name" for="sc<?= (int) $s['id'] ?>"><?= e($s['full_name']) ?></label>
-        <input id="sc<?= (int) $s['id'] ?>" class="form-control grade-input num" name="score[<?= (int) $s['id'] ?>]" inputmode="decimal"
+        <input id="sc<?= (int) $s['id'] ?>" class="form-control grade-input num" name="score[<?= (int) $s['enrollment_id'] ?>]" inputmode="decimal"
                data-max="<?= e($max) ?>" value="<?= $ex ? e(rtrim(rtrim(number_format((float) $ex['score'], 2, '.', ''), '0'), '.')) : '' ?>" autocomplete="off">
-        <input class="form-control form-control-sm grade-note" name="note[<?= (int) $s['id'] ?>]" maxlength="255" placeholder="ملاحظة" value="<?= e($ex['note'] ?? '') ?>" aria-label="ملاحظة">
+        <input class="form-control form-control-sm grade-note" name="note[<?= (int) $s['enrollment_id'] ?>]" maxlength="255" placeholder="ملاحظة" value="<?= e($ex['note'] ?? '') ?>" aria-label="ملاحظة">
       </li>
     <?php endforeach; ?>
   </ul>

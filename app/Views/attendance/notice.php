@@ -4,7 +4,7 @@ $count = array_count_values(array_column($rows, 'status'));
 ?>
 <div class="receipt">
   <?php App\Core\View::partial('print_header', ['docTitle' => 'إشعار غياب', 'docSub' => month_name((int) substr($month, 5, 2)) . ' ' . substr($month, 0, 4)]) ?>
-  <p>السيد(ة) <?= e($student['guardian_name'] ?: 'ولي أمر التلميذ') ?> المحترم(ة)،</p>
+  <p>السيد(ة) <?= e(primary_guardian($student)['name'] ?: 'ولي أمر التلميذ') ?> المحترم(ة)،</p>
   <p>نحيطكم علماً بأن ابنكم/ابنتكم <strong><?= e($student['full_name']) ?></strong> (القسم: <?= e($student['class_name']) ?>، الرقم <?= e($student['school_number']) ?>)
     سُجّل عليه خلال هذا الشهر: <strong><?= (int) ($count['absent'] ?? 0) ?></strong> غياب غير مبرر، <strong><?= (int) ($count['excused'] ?? 0) ?></strong> غياب مبرر، و<strong><?= (int) ($count['late'] ?? 0) ?></strong> تأخر.</p>
   <table class="doc-table">

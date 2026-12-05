@@ -44,7 +44,7 @@ final class SetupController extends Controller
             'username'  => 'required|username',
             'password'  => 'required|string',
         ]);
-        if (!$errors && (int) DB::value('SELECT COUNT(*) FROM users WHERE username = ?', [$data['username']]) > 0) {
+        if (!$errors && (int) DB::value('SELECT COUNT(*) FROM users WHERE school_id IS NULL AND username = ?', [$data['username']]) > 0) {
             $errors['username'] = 'اسم المستخدم مستعمل.';
         }
         if (!$errors && ($p = Auth::passwordProblem((string) $data['password'], (string) $data['username']))) {
