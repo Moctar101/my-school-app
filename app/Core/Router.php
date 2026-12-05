@@ -160,7 +160,7 @@ final class Router
         }
     }
 
-    private function deny(): void
+    private function deny(): never
     {
         Audit::log('forbidden', 'route', null, ['path' => current_path()]);
         if (is_ajax()) {
@@ -170,7 +170,7 @@ final class Router
         exit;
     }
 
-    public static function json(array $data, int $status = 200): void
+    public static function json(array $data, int $status = 200): never
     {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');

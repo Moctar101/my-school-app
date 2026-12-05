@@ -1,0 +1,7 @@
+# php phpstan.phar analyse   (يُشغَّل في GitHub Actions — المستوى 0)
+# القوالب (app/Views) مستثناة: متغيراتها تأتي من View::render عبر extract().
+parameters:
+  level: 0
+  paths: [app, index.php]
+  excludePaths: [app/Views]
+  bootstrapFiles: [tests/phpstan/bootstrap.php]

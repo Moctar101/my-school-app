@@ -10,7 +10,9 @@ $exportQ = array_filter(['class_id' => $f['class_id'] ?: null, 'status' => $f['s
   <div class="page-actions">
     <?php if ($canEdit): ?>
       <a href="<?= e(url('/students/print', $exportQ)) ?>" class="btn btn-outline-secondary" target="_blank" rel="noopener"><i class="bi bi-printer"></i><span class="d-none d-sm-inline"> طباعة اللائحة</span></a>
-      <a href="<?= e(url('/students/export', $exportQ)) ?>" class="btn btn-outline-secondary"><i class="bi bi-filetype-csv"></i><span class="d-none d-sm-inline"> تصدير</span></a>
+      <?php if (can([1])): ?>
+        <a href="<?= e(url('/students/export', $exportQ)) ?>" class="btn btn-outline-secondary"><i class="bi bi-filetype-csv"></i><span class="d-none d-sm-inline"> تصدير</span></a>
+      <?php endif; ?>
       <a href="<?= e(url('/students/create', ['class_id' => $f['class_id'] ?: null])) ?>" class="btn btn-primary"><i class="bi bi-person-plus"></i> إضافة تلميذ</a>
     <?php endif; ?>
   </div>
