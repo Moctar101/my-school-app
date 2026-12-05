@@ -6,6 +6,8 @@ namespace App\Controllers;
 use App\Core\Audit;
 use App\Core\Controller;
 use App\Core\DB;
+use App\Core\DocLang;
+use App\Core\Lang;
 use App\Core\View;
 use App\Models\ClassRoom;
 use App\Models\Curriculum;
@@ -278,8 +280,24 @@ final class ResultController extends Controller
         $class = ClassRoom::find((int) $enr['class_id']) ?? $this->notFound();
         $term = Result::term($this->query('term')) ?? 1;
         $sheets = self::sheets($class);
-        $data = self::transcriptData($student, (int) $enr['id'], $class, $term, $sheets);
+        $D = self::docLang($sheets[$term]['primary']);
+        $data = self::transcriptData($student, (int) $enr['id'], $class, $term, $sheets) + ['D' => $D, 'langOverride' => self::langOverride()];
         $this->view($sheets[$term]['primary'] ? 'results/transcript' : 'results/bulletin', $data, 'print');
+    }
+
+    /** ?lang=ar|fr|bi لطبعة واحدة */
+    private static function langOverride(): ?string
+    {
+        $l = $_GET['lang'] ?? null;
+        return is_string($l) && isset(DocLang::MODES[$l]) ? $l : null;
+    }
+
+    /** لغة الكشف (إعداد المرحلة أو ?lang)، وتصبح لغة الأرقام والصفحة أثناء الطباعة */
+    private static function docLang(bool $primary): DocLang
+    {
+        $D = DocLang::forStage($primary, self::langOverride());
+        Lang::set($D->locale());
+        return $D;
     }
 
     /** كشوف القسم للفصول الثلاثة (تُحسب مرة واحدة) */
@@ -333,17 +351,18 @@ final class ResultController extends Controller
         @set_time_limit(60);
         $sheets = self::sheets($class);
         $view = $sheets[$term]['primary'] ? 'results/transcript' : 'results/bulletin';
+        $D = self::docLang($sheets[$term]['primary']);   // كل كشوف القسم بلغة واحدة
         $pages = [];
         foreach ($sheets[$term]['rows'] as $row) {
             $st = $row['student'];
             $student = Student::find((int) $st['id']);
             if ($student) {
-                $pages[] = View::capture($view, self::transcriptData($student, (int) $st['enrollment_id'], $class, $term, $sheets) + ['bulk' => true]);
+                $pages[] = View::capture($view, self::transcriptData($student, (int) $st['enrollment_id'], $class, $term, $sheets) + ['bulk' => true, 'D' => $D]);
             }
         }
         $this->view('results/transcripts_class', [
             'pageTitle' => __('bulletins') . $class['name'] . __('trimestre') . term_label($term), 'class' => $class, 'term' => $term,
-            'pages' => $pages, 'backUrl' => url('/results', ['class_id' => $class['id'], 'term' => $term]),
+            'pages' => $pages, 'D' => $D, 'langOverride' => self::langOverride(), 'backUrl' => url('/results', ['class_id' => $class['id'], 'term' => $term]),
         ], 'print');
     }
 }

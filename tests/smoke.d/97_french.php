@@ -19,7 +19,7 @@ file_put_contents($marker, '11');
 $admin->get('/');
 $cols = q("SELECT COLUMN_DEFAULT d FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'locale'");
 $per = array_column(q("SELECT date, period FROM attendance_students WHERE enrollment_id = ? AND date IN ('2020-01-06','2020-01-07') ORDER BY date", [$eid1]), 'period');
-check(count($cols) === 1 && trim((string) file_get_contents($marker)) === '12', 'v11 ⇒ عمود users.locale والإصدار 12');
+check(count($cols) === 1 && trim((string) file_get_contents($marker)) === schema_latest(), 'v11 ⇒ عمود users.locale وآخر إصدار');
 check($per === ['s3', 'am'], 'الفترات العربية القديمة ⇒ رموز (s3, am)');
 q("DELETE FROM attendance_students WHERE enrollment_id = ? AND date IN ('2020-01-06','2020-01-07')", [$eid1]);
 

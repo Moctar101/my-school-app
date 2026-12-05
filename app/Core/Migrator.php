@@ -18,7 +18,7 @@ final class Migrator
 {
     /** بنية المرحلة 2-أ (schema.sql) */
     public const BASELINE = 10;
-    public const VERSION = 12;
+    public const VERSION = 13;
 
     public static function ensure(): void
     {
@@ -49,6 +49,7 @@ final class Migrator
             // ترقيات ما بعد الإطلاق تُستدعى هنا بالترتيب
             self::v11();
             self::v12();
+            self::v13();
             @file_put_contents($marker, (string) self::VERSION, LOCK_EX);
         } finally {
             if ($lock) {
@@ -76,6 +77,19 @@ final class Migrator
         }
         for ($i = 1; $i <= 12; $i++) {
             DB::run('UPDATE attendance_students SET period = ? WHERE period = ?', ['s' . $i, 'الحصة ' . $i]); // i18n-data
+        }
+    }
+
+    /** 2-ب (3): أسماء المواد بالفرنسية للكشوف: تُملأ الفارغة من القالب، وتُحدَّث الأسماء الافتراضية القديمة */
+    private static function v13(): void
+    {
+        $old = ['islamic' => 'Éducation islamique', 'civic' => 'Éducation civique', 'arabic' => 'Langue arabe', 'french' => 'Langue française',
+            'english' => 'Langue anglaise', 'hg' => 'Histoire-géographie', 'pc' => 'Physique-chimie', 'svt' => 'Sciences de la vie et de la terre'];
+        foreach (\App\Models\Curriculum::SUBJECTS as $key => [$ar, $fr, $aliases]) {
+            $names = array_merge([$ar], $aliases);
+            $in = implode(',', array_fill(0, count($names), '?'));
+            DB::run("UPDATE subjects SET name_fr = ? WHERE name_ar IN ($in) AND (name_fr IS NULL OR name_fr = '' OR name_fr = ?)",
+                array_merge([$fr], $names, [$old[$key] ?? $fr]));
         }
     }
 

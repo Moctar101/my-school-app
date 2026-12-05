@@ -27,6 +27,13 @@ function check(bool $cond, string $msg): void
     echo "  ✓ $msg\n";
 }
 
+/** آخر إصدار للقاعدة (Migrator::VERSION) دون تحميل التطبيق */
+function schema_latest(): string
+{
+    preg_match('/const VERSION = (\d+);/', (string) file_get_contents(__DIR__ . '/../app/Core/Migrator.php'), $m);
+    return $m[1];
+}
+
 function pdo(): PDO
 {
     static $pdo;

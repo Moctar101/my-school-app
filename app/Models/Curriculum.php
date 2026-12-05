@@ -125,20 +125,20 @@ final class Curriculum
 
     /** المواد المرجعية: مفتاح => [عربي, فرنسي, أسماء بديلة تُطابَق مع مواد موجودة] (بترتيب الجداول الرسمية) */
     public const SUBJECTS = [
-        'islamic'  => ['التربية الإسلامية', 'Éducation islamique', []],
+        'islamic'  => ['التربية الإسلامية', 'Instruction islamique', []],
         'thought'  => ['الفكر الإسلامي والفلسفة', 'Pensée islamique et philosophie', ['الفكر الإسلامي']],
         'sharia'   => ['التشريع الإسلامي', 'Législation islamique', ['التشريع']],
         'quran'    => ['القرآن والحديث', 'Coran et Hadith', []],
-        'civic'    => ['التربية المدنية', 'Éducation civique', []],
-        'arabic'   => ['اللغة العربية', 'Langue arabe', ['العربية']],
-        'french'   => ['اللغة الفرنسية', 'Langue française', ['الفرنسية']],
-        'english'  => ['اللغة الإنجليزية', 'Langue anglaise', ['الإنجليزية', 'اللغة الانجليزية']],
-        'hg'       => ['التاريخ والجغرافيا', 'Histoire-géographie', []],
+        'civic'    => ['التربية المدنية', 'Instruction civique', []],
+        'arabic'   => ['اللغة العربية', 'Arabe', ['العربية']],
+        'french'   => ['اللغة الفرنسية', 'Français', ['الفرنسية']],
+        'english'  => ['اللغة الإنجليزية', 'Anglais', ['الإنجليزية', 'اللغة الانجليزية']],
+        'hg'       => ['التاريخ والجغرافيا', 'Histoire-Géographie', []],
         'philo'    => ['الفلسفة', 'Philosophie', []],
         'math'     => ['الرياضيات', 'Mathématiques', []],
         'sn'       => ['العلوم الطبيعية', 'Sciences naturelles', []],
-        'svt'      => ['علوم الحياة والأرض', 'Sciences de la vie et de la terre', []],
-        'pc'       => ['الفيزياء والكيمياء', 'Physique-chimie', []],
+        'svt'      => ['علوم الحياة والأرض', 'Sciences de la Vie et de la Terre', []],
+        'pc'       => ['الفيزياء والكيمياء', 'Physique-Chimie', []],
         'techinfo' => ['التكنولوجيا والمعلوماتية', 'Technologie et informatique', []],
         'info'     => ['المعلوماتية', 'Informatique', ['الإعلامية']],
         'tech'     => ['التكنولوجيا', 'Technologie', []],
@@ -206,10 +206,10 @@ final class Curriculum
     }
 
     /** الشعب المتاحة لمستوى (فارغة = لا شعب) */
-    public static function seriesFor(?string $level): array
+    public static function seriesFor(?string $level, ?string $locale = null): array
     {
         $opts = self::SERIES_BY_LEVEL[$level ?? ''] ?? [];
-        if (self::fr()) {
+        if (self::fr($locale)) {
             foreach ($opts as $k => $v) {
                 $opts[$k] = self::SERIES_FR[$k] ?? $v;
             }
@@ -232,10 +232,10 @@ final class Curriculum
         return ($series !== null && isset($opts[$series])) ? $series : (string) array_key_first($opts);
     }
 
-    public static function levelLabel(?string $level, ?string $series = null): string
+    public static function levelLabel(?string $level, ?string $series = null, ?string $locale = null): string
     {
-        $l = self::levelName($level);
-        $opts = self::seriesFor($level);
+        $l = self::levelName($level, $locale);
+        $opts = self::seriesFor($level, $locale);
         return $series && isset($opts[$series]) ? $l . ' — ' . $opts[$series] : $l;
     }
 

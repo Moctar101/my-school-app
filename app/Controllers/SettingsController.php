@@ -42,6 +42,8 @@ final class SettingsController extends Controller
             'term_w2'           => 'nullable|numeric|min:0|max:5',
             'term_w3'           => 'nullable|numeric|min:0|max:5',
             'purge_after_days'  => 'nullable|int|min:0|max:3650',
+            'transcript_lang_primary'   => 'nullable|in:ar,fr,bi',
+            'transcript_lang_secondary' => 'nullable|in:ar,fr,bi',
             'wa_reminder'       => 'nullable|string|max:600',
             'wa_absence'        => 'nullable|string|max:600',
         ]);
@@ -53,6 +55,9 @@ final class SettingsController extends Controller
             $d[$k] = ($d[$k] ?? '') === '' || $d[$k] === null ? '1' : $d[$k];   // فارغ = 1 (متوسط بسيط)
         }
         $d['purge_after_days'] ??= Settings::get('purge_after_days', '30');
+        foreach (['transcript_lang_primary', 'transcript_lang_secondary'] as $k) {
+            $d[$k] = ($d[$k] ?? '') !== '' ? $d[$k] : (string) Settings::get($k);
+        }
         // السنة الحالية لا تُمسح أبداً من هنا: حقل فارغ = إبقاء السنة الحالية كما هي
         $d['current_year_id'] = $d['current_year_id'] ?: (string) SchoolYear::currentId();
         if (!$err && (float) $d['term_w1'] + (float) $d['term_w2'] + (float) $d['term_w3'] <= 0) {

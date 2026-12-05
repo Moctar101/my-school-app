@@ -97,3 +97,7 @@ body { margin: 0; background: #e9eeeb; color: #111; font-family: "IBM Plex Sans 
 
 /* الوثائق بالفرنسية: سهم «رجوع» يتجه يساراً */
 [dir="ltr"] .bi-arrow-right, [dir="ltr"] .bi-arrow-left { display: inline-block; transform: scaleX(-1); }
+
+/* كشف ثنائي اللغة: الفرنسية تحت العربية بخط أصغر */
+.tr-alt { display: block; font-size: .8em; font-weight: 500; color: #333; }
+.doc-lang-switch { display: flex; justify-content: center; gap: .4rem; padding: 0 .6rem .6rem; flex-wrap: wrap; }

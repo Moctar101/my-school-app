@@ -57,6 +57,16 @@
           <?php endforeach; ?>
         </div>
         <div class="form-text">1 <?= e(__('t_1_1_moyenne_simple_par_defaut')) ?></div></div>
+      <div class="col-12"><span class="form-label d-block fw-semibold"><?= e(__('doclang.title')) ?></span>
+        <div class="row g-2">
+          <?php foreach (['primary' => 'doclang.primary', 'secondary' => 'doclang.secondary'] as $st => $lbl): ?>
+            <div class="col-md-6"><label class="form-label small" for="tl-<?= e($st) ?>"><?= e(__($lbl)) ?></label>
+              <select class="form-select" id="tl-<?= e($st) ?>" name="transcript_lang_<?= e($st) ?>">
+                <?php foreach (App\Core\DocLang::MODES as $m => $k): ?><option value="<?= e($m) ?>"<?= selected($m, $s['transcript_lang_' . $st]) ?>><?= e(__($k)) ?></option><?php endforeach; ?>
+              </select></div>
+          <?php endforeach; ?>
+        </div>
+        <div class="form-text"><?= e(__('doclang.help')) ?></div></div>
     </div>
   </fieldset>
   <fieldset>

@@ -11,7 +11,7 @@ q('DROP TABLE IF EXISTS remember_tokens');
 file_put_contents($marker, '10');
 $admin->get('/');
 check((int) q("SELECT COUNT(*) c FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'remember_tokens'")[0]['c'] === 1
-    && trim((string) file_get_contents($marker)) === '12', 'قاعدة v10 ⇒ أُنشئ remember_tokens وآخر إصدار');
+    && trim((string) file_get_contents($marker)) === schema_latest(), 'قاعدة v10 ⇒ أُنشئ remember_tokens وآخر إصدار');
 
 echo "== 2-ب (1): رابط المدرسة\n";
 $admin->get('/users');

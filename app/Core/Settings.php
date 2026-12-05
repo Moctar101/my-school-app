@@ -36,6 +36,9 @@ final class Settings
         'grade_lock_2'      => '',
         'grade_lock_3'      => '',
         'logo_file'         => '',
+        // لغة كشوف الدرجات لكل مرحلة: ar | fr | bi (ثنائي)
+        'transcript_lang_primary'   => 'bi',
+        'transcript_lang_secondary' => 'ar',
         // رسالة تذكير الأولياء عبر واتساب
         'wa_reminder'       => '@tpl.wa_reminder',   // «@مفتاح» = نص افتراضي مترجم بلغة الواجهة
         'wa_absence'        => '@tpl.wa_absence',

@@ -222,9 +222,16 @@ final class Result
     }
 
     /** ينتقل / يعيد (أو «لم يكتمل» إن لم يُتخذ قرار)، بلغة معيّنة اختيارياً */
-    public static function decisionLabel(?string $code, ?string $locale = null): string
+    /** مفتاح القرار؛ $gender = female ⇒ «تنتقل / Admise» */
+    public static function decisionKey(?string $code, ?string $gender = null): string
     {
-        return Lang::get(match ($code) { 'pass' => 'decision.pass', 'repeat' => 'decision.repeat', default => 'decision.pending' }, [], $locale);
+        $f = $gender === 'female' ? '_f' : '';
+        return match ($code) { 'pass' => 'decision.pass' . $f, 'repeat' => 'decision.repeat' . $f, default => 'decision.pending' };
+    }
+
+    public static function decisionLabel(?string $code, ?string $locale = null, ?string $gender = null): string
+    {
+        return Lang::get(self::decisionKey($code, $gender), [], $locale);
     }
 
     /** أسماء الفصول: الأول، الثاني، الثالث */
@@ -261,29 +268,43 @@ final class Result
      * التقدير. الأساسي بنسبة المجموع: ممتاز ≥90%، جيد جداً ≥80%، جيد ≥70%، مقبول ≥50%، وإلا ضعيف.
      * الإعدادي والثانوي بالمعدل من 20.
      */
-    public static function appreciation(?float $avg, float $scale, bool $primary = false): string
+    /**
+     * مفتاح التقدير (appr.*)، بسلّم واحد للعربية والفرنسية حتى يتطابق الكشف الثنائي:
+     * الإعدادي والثانوي (على 20): 18 ممتاز/Excellent، 16 جيد جداً/Très bien، 14 جيد/Bien، 12 مستحسن/Assez bien،
+     * 10 مقبول/Passable، 8 ضعيف/Insuffisant، وما دونها ضعيف جداً/Très insuffisant.
+     * الأساسي (نسبة من الدرجة القصوى): 90، 80، 70، 60، 50، ثم ضعيف.
+     */
+    public static function appreciationKey(?float $avg, float $scale, bool $primary = false): ?string
     {
         if ($avg === null || $scale <= 0) {
-            return '';
+            return null;
         }
         if ($primary) {
             $p = $avg / $scale * 100;
             return match (true) {
-                $p >= 90 => __('excellent'),
-                $p >= 80 => __('tres_bien'),
-                $p >= 70 => __('bien'),
-                $p >= 50 => __('passable'),
-                default => __('insuffisant'),
+                $p >= 90 => 'appr.excellent',
+                $p >= 80 => 'appr.tres_bien',
+                $p >= 70 => 'appr.bien',
+                $p >= 60 => 'appr.assez_bien',
+                $p >= 50 => 'appr.passable',
+                default => 'appr.insuffisant',
             };
         }
         $p = $avg / $scale * 20;
         return match (true) {
-            $p >= 16 => __('excellent'),
-            $p >= 14 => __('tres_bien'),
-            $p >= 12 => __('bien'),
-            $p >= 10 => __('passable'),
-            $p >= 8 => __('insuffisant'),
-            default => __('tres_insuffisant'),
+            $p >= 18 => 'appr.excellent',
+            $p >= 16 => 'appr.tres_bien',
+            $p >= 14 => 'appr.bien',
+            $p >= 12 => 'appr.assez_bien',
+            $p >= 10 => 'appr.passable',
+            $p >= 8 => 'appr.insuffisant',
+            default => 'appr.tres_insuffisant',
         };
+    }
+
+    public static function appreciation(?float $avg, float $scale, bool $primary = false, ?string $locale = null): string
+    {
+        $k = self::appreciationKey($avg, $scale, $primary);
+        return $k === null ? '' : Lang::get($k, [], $locale);
     }
 }
