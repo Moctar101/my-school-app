@@ -110,7 +110,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sidebar-brand strong { display: block; font-size: .95rem; line-height: 1.3; }
 .sidebar-brand small { color: var(--muted); font-size: .78rem; }
 .sidebar-nav { flex: 1; overflow-y: auto; padding: .75rem .6rem 1rem; }
-.nav-group { font-size: .74rem; color: var(--muted); font-weight: 600; padding: 1rem .7rem .35rem; }
+.nav-group { font-size: .75rem; color: var(--muted); font-weight: 600; padding: 1rem .7rem .35rem; }
 .nav-item { display: flex; align-items: center; gap: .7rem; padding: .55rem .75rem; border-radius: 10px; color: var(--ink); font-weight: 500; font-size: .93rem; position: relative; }
 .nav-item i { font-size: 1.1rem; color: var(--muted); width: 1.25rem; text-align: center; }
 .nav-item:hover { background: var(--surface-2); text-decoration: none; }
@@ -130,7 +130,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .topbar-logo { border-radius: 8px; object-fit: contain; background: #fff; }
 .sidebar-backdrop { display: none; }
 .bottom-nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 1035; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-.bottom-nav a, .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: .45rem 0 .5rem; color: var(--muted); font-size: .7rem; font-weight: 500; border: 0; background: none; }
+.bottom-nav a, .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: .45rem 0 .5rem; color: var(--muted); font-size: .75rem; font-weight: 500; border: 0; background: none; }
 .bottom-nav i { font-size: 1.3rem; }
 .bottom-nav .active { color: var(--green); }
 .bottom-nav a:hover { text-decoration: none; }
@@ -197,7 +197,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* ---------- مؤشرات ---------- */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .9rem; margin-bottom: 1.25rem; }
 .kpis-sm { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-@media (max-width: 575.98px) { .kpis, .kpis-sm { grid-template-columns: 1fr 1fr; gap: .6rem; } .kpi { padding: .8rem; } .kpi-value { font-size: 1.35rem; } .kpi-foot { font-size: .74rem; } }
+@media (max-width: 575.98px) { .kpis, .kpis-sm { grid-template-columns: 1fr 1fr; gap: .6rem; } .kpi { padding: .8rem; } .kpi-value { font-size: 1.35rem; } .kpi-foot { font-size: .75rem; } }
 .kpi { display: flex; flex-direction: column; gap: .15rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .95rem 1.1rem; color: var(--ink); }
 a.kpi:hover { text-decoration: none; border-color: var(--green); }
 .kpi-label { font-size: .85rem; color: var(--muted); font-weight: 500; }
@@ -253,7 +253,7 @@ a.kpi:hover { text-decoration: none; border-color: var(--green); }
 /* تلميذ تنقصه درجات: لا رتبة ولا إحصاء */
 .chip-warn { background: var(--gold-soft); border-color: transparent; color: #7a5410; }
 :root[data-theme="dark"] .chip-warn { color: var(--gold); }
-.chip-xs { padding: .05rem .45rem; font-size: .72rem; }
+.chip-xs { padding: .05rem .45rem; font-size: .75rem; }
 .chip-btn { cursor: pointer; }
 .chip-btn:hover { border-color: var(--green); }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -355,7 +355,7 @@ thead .sticky-col, tfoot .sticky-col { background: var(--surface-2); }
 .suggest li[aria-selected="true"], .suggest li:hover { background: var(--green-soft); }
 .month-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .5rem; }
 .month-pick { flex-direction: column; gap: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: .55rem .25rem; border-radius: 12px; font-weight: 600; }
-.month-pick small { font-weight: 400; font-size: .72rem; color: var(--muted); }
+.month-pick small { font-weight: 400; font-size: .75rem; color: var(--muted); }
 .btn-check:checked + .month-pick { background: var(--green); border-color: var(--green); color: #fff; }
 .btn-check:checked + .month-pick small { color: rgba(255, 255, 255, .8); }
 .month-pick.is-paid, .btn-check:disabled + .month-pick { opacity: 1; background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
@@ -406,7 +406,7 @@ thead .sticky-col, tfoot .sticky-col { background: var(--surface-2); }
 /* ---------- المخطط ---------- */
 .chart { width: 100%; min-height: 220px; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.chart .axis text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.chart .axis text { fill: var(--muted); font-size: 12px; font-family: var(--font); }
 .chart .grid line { stroke: var(--line); }
 .chart .s0 { fill: var(--green); }
 .chart .s1 { fill: var(--gold); }
@@ -466,3 +466,31 @@ thead .sticky-col, tfoot .sticky-col { background: var(--surface-2); }
 .fee-badge { font-size: .8rem; color: var(--muted); white-space: nowrap; }
 .btn-whatsapp { background: #25d366; border-color: #25d366; color: #fff; }
 .btn-whatsapp:hover, .btn-whatsapp:focus { background: #1ebe5b; border-color: #1ebe5b; color: #fff; }
+
+/* =====================================================================
+   المرحلة 1 — اللمس والقراءة على الهاتف
+   - أهداف اللمس ≥ 44×44px (WCAG 2.5.5) على الشاشات الأصغر من 768px
+   - لا خط أصغر من 12px في أي مكان
+   ===================================================================== */
+small, .small { font-size: max(.75rem, .875em); }
+code { font-size: max(.75rem, .875em); }
+.badge { font-size: max(.75rem, .75em); }
+.table > thead th small { font-size: .75rem; }
+
+@media (max-width: 767.98px) {
+  .btn, .btn-sm, .btn-lg { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+  .btn-sm { --bs-btn-padding-x: .7rem; min-width: 44px; }
+  .btn { min-width: 44px; }
+  .btn-icon { width: 44px; height: 44px; flex-shrink: 0; }
+  .back-link, a.small, .nav-tabs .nav-link, .nav-pills .nav-link { min-height: 44px; display: inline-flex; align-items: center; }
+  /* روابط الأسماء في قوائم مثل «الأكثر غياباً» */
+  .rank-list a, .list-plain a { min-height: 44px; display: inline-flex; align-items: center; }
+  .form-control, .form-select, .form-control-sm, .form-select-sm { min-height: 44px; }
+  .page-link { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .year-tab { min-height: 44px; display: inline-flex; align-items: center; }
+  /* خانات أشهر الرسوم في المصفوفة */
+  .fee { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  /* روابط داخل البطاقات (هاتف الولي، الاسم) */
+  .table-cards a.d-block { min-height: 44px; display: flex !important; align-items: center; }
+  .table-cards td .btn + .btn { margin-inline-start: .25rem; }
+}

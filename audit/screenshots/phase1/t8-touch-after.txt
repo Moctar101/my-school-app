@@ -1,0 +1,1 @@
+TOTAL small=0 minFont=99.0
