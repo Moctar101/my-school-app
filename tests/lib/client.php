@@ -1,4 +1,7 @@
 <?php
+/** عميل HTTP للاختبارات: جلسة بالكوكيز، رمز CSRF تلقائي، وتتبع التحويلات. */
+declare(strict_types=1);
+
 final class Client
 {
     private string $jar;

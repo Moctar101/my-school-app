@@ -94,7 +94,7 @@ assets/              CSS و JS و Bootstrap والأيقونات (محلية)
 storage/             السجلات والصور المرفوعة (محجوب عن المتصفح)
 database/            schema.sql (جديد) و upgrade.sql (ترقية 3) و migrations/ (ترقيات 4+ اليدوية)
 docs/                ANALYSIS.md: تقرير التحليل والأخطاء المصححة والتطوير
-tests/               اختبار شامل من البداية للنهاية عبر HTTP
+tests/               الاختبارات الدائمة (tests/run.sh) — انظر «الاختبارات» أدناه
 ```
 
 ## للمطوّر
@@ -103,4 +103,23 @@ tests/               اختبار شامل من البداية للنهاية ع
 - لا JavaScript ولا `style=` داخل القوالب (سياسة CSP)؛ استعمل `assets/js/app.js` و `e()` لكل نص.
 - تعديل على قاعدة البيانات؟ أضفه إلى `App\Core\Migrator` (آمن للتكرار) وارفع `VERSION`، وحدّث `database/schema.sql`، وأضف ملفاً في `database/migrations/`.
 - قواعد الرسوم كلها في `App\Models\Fee` (المستحق، الحالة، المتبقي، الأنواع، طرق الدفع).
-- الاختبار: `php -S 127.0.0.1:8000 tests/router.php &` ثم `tests/reset.sh` (يحتاج MySQL/MariaDB محلياً و`config.php` يشير إليه؛ **يمسح القاعدة**).
+- تحليل ثابت: `php phpstan.phar analyse` (المستوى 0، الإعداد في `phpstan.neon`).
+
+## الاختبارات
+أمر واحد يشغّل كل شيء (يحتاج MySQL/MariaDB و`app/config/config.php` يشير إلى قاعدة اختبار؛ **يمسح القاعدة**):
+
+```bash
+php -S 127.0.0.1:8000 tests/router.php &
+tests/run.sh
+```
+
+| الملف | ماذا يختبر |
+|---|---|
+| `tests/migrate.php` | الترقية التلقائية من قاعدة الإصدار 4 فيها غيابات مكررة (`migrate.d/`) |
+| `tests/smoke.php` | المسار الكامل عبر HTTP: التسجيل، التلاميذ، الرسوم، الغياب، النتائج، النقل… (`smoke.d/`) |
+| `tests/calc.php` | إعادة حساب مستقلة للمعدلات والرتب والقرارات على 154 تلميذاً (`fixtures/seed*.php`) |
+| `tests/upload.php` | حدود الصور (4000×4000) وتقدير الذاكرة قبل فك الصورة |
+| `tests/isolation.php` | العزل بين المدرستين (IDOR)، الصلاحيات، وضع القراءة فقط ثم القفل |
+
+متغيرات اختيارية: `BASE_URL`، `SETUP_KEY`، `DB_NAME`/`DB_HOST`/`DB_USER`/`DB_PASS` (لـ `tests/reset.sh`).
+تعمل الاختبارات نفسها في GitHub Actions عند كل push (`.github/workflows/ci.yml`).

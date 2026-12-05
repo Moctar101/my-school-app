@@ -1,8 +1,8 @@
 <?php
 /**
  * بيانات تدقيق: مدرسة ثانية عبر نموذج التسجيل + 150 تلميذاً في 6 أقسام (3 لكل مدرسة)
- * مع درجات الفصل الأول، ودفعات، وغيابات. يُشغَّل بعد tests/reset.sh:
- *   php audit/tools/seed.php
+ * مع درجات الفصل الأول، ودفعات، وغيابات. يُشغَّل بعد tests/reset.sh (يستدعيه tests/run.sh):
+ *   php tests/fixtures/seed.php
  */
 declare(strict_types=1);
 $c = (require __DIR__ . '/../../app/config/config.php')['db'];

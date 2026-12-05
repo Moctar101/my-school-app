@@ -1,12 +1,13 @@
 <?php
 /**
  * يضيف درجات الفصلين الثاني والثالث لأقسام المدرسة 2 (المدرسة 1 تبقى بفصل واحد).
- * حالات: آخر تلميذ في كل قسم بلا الفصل الثالث كلياً. يُشغَّل بعد seed.php.
- *   php audit/tools/seed_terms.php
+ * حالات: آخر تلميذ في كل قسم بلا الفصل الثالث كلياً، وأوزان الفصول في المدرسة 2 = 1/1/2. يُشغَّل بعد seed.php.
+ *   php tests/fixtures/seed_terms.php
  */
 declare(strict_types=1);
 mt_srand(7);
-$pdo = new PDO('mysql:host=127.0.0.1;dbname=school;charset=utf8mb4', 'school', 'school', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$c = (require __DIR__ . '/../../app/config/config.php')['db'];
+$pdo = new PDO("mysql:host={$c['host']};dbname={$c['name']};charset=utf8mb4", $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("DELETE FROM Results WHERE school_id = 2 AND term IN ('الثاني','الثالث')");
 $ins = $pdo->prepare('INSERT INTO Results (school_id, student_id, subject_id, class_id, academic_year_id, term, exam_type, score) VALUES (2,?,?,?,?,?,?,?)');
 $n = 0;
@@ -32,4 +33,6 @@ foreach ($pdo->query("SELECT DISTINCT c.* FROM classes c JOIN students s ON s.cl
         }
     }
 }
-echo "inserted $n results\n";
+// أوزان الفصول للمدرسة 2: الفصل الثالث مضاعف (المدرسة 1 تبقى على الافتراضي 1/1/1)
+$pdo->exec("REPLACE INTO settings (school_id, setting_key, setting_value) VALUES (2,'term_w1','1'),(2,'term_w2','1'),(2,'term_w3','2')");
+echo "inserted $n results; school 2 term weights 1/1/2\n";
