@@ -385,6 +385,30 @@ thead .sticky-col, tfoot .sticky-col { background: var(--surface-2); }
   .grade-list li { grid-template-columns: 1.6rem 1fr 92px; }
   .grade-note { grid-column: 2 / -1; }
 }
+/* جدول المادة كاملة */
+.grade-table-wrap { overflow-x: auto; }
+.grade-table { width: 100%; border-collapse: collapse; }
+.grade-table th, .grade-table td { padding: .35rem .4rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.grade-table thead th { position: sticky; top: 0; background: var(--surface-2); font-size: .85rem; font-weight: 600; color: var(--muted); text-align: center; z-index: 2; }
+.grade-table .gt-num { width: 2rem; color: var(--muted); font-size: .8rem; text-align: center; }
+.grade-table .gt-name { text-align: start; font-weight: 500; min-width: 7.5rem; }
+.grade-table thead .gt-name { text-align: start; }
+.grade-table .gt-score { width: 76px; }
+.grade-table.is-primary .gt-score { width: 110px; }
+.grade-table .gt-score .grade-input { padding: .35rem .2rem; min-width: 52px; }
+.grade-table .gt-avg { width: 58px; text-align: center; font-weight: 700; color: var(--green); }
+.grade-table .gt-note { width: 28%; }
+.grade-table tbody tr:focus-within { background: var(--gold-soft); }
+.draft-banner { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .6rem 1.1rem; background: var(--gold-soft); border-bottom: 1px solid var(--line); }
+.draft-banner[hidden] { display: none; }
+@media (max-width: 767.98px) {
+  .grade-table .gt-note { display: none; }
+  .grade-table .gt-name { font-size: .9rem; min-width: 6rem; }
+  .grade-table .gt-score { width: 58px; }
+  .grade-table .gt-score .grade-input { font-size: 1rem; min-width: 46px; }
+  .grade-table .gt-avg { width: 44px; font-size: .85rem; }
+  .grade-table th, .grade-table td { padding: .3rem .2rem; }
+}
 .sticky-bar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .8rem 1.1rem; background: var(--surface); border-top: 1px solid var(--line); z-index: 5; }
 @media (max-width: 991.98px) { .sticky-bar { bottom: calc(58px + env(safe-area-inset-bottom)); } }
 

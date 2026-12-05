@@ -49,6 +49,7 @@ final class ResultController extends Controller
     }
 
     /** إدخال درجات مادة واحدة لكل تلاميذ القسم */
+    /** شاشة «مادة كاملة»: كل التقييمات (فرضان وامتحان) لكل تلاميذ القسم في جدول واحد */
     public function entry(): void
     {
         [$classes, $class, $term] = $this->pick();
@@ -61,24 +62,30 @@ final class ResultController extends Controller
             }
         }
         $evals = Curriculum::evaluations($class['level_code'] ?? null);
-        $eval = in_array($this->query('eval'), $evals, true) ? $this->query('eval') : end($evals);
         $students = $class ? Student::byClass((int) $class['id']) : [];
-        $existing = [];
-        if ($class && $subject && $students) {
-            $ids = array_map(static fn($st) => (int) $st['enrollment_id'], $students);
-            foreach (DB::all(
-                'SELECT enrollment_id, score, note FROM results WHERE enrollment_id IN (' . DB::placeholders($ids) . ') AND subject_id = ? AND term = ? AND exam_type = ?
-                 AND school_id = ?',
-                [...$ids, $subjectId, $term, $eval, sid()]
-            ) as $r) {
-                $existing[(int) $r['enrollment_id']] = $r;
-            }
-        }
         $this->view('results/entry', [
             'pageTitle' => 'إدخال الدرجات', 'classes' => $classes, 'class' => $class, 'plan' => $plan, 'subject' => $subject,
-            'students' => $students, 'existing' => $existing, 'term' => $term, 'eval' => $eval, 'evals' => $evals,
-            'terms' => Result::TERMS, 'max' => $this->maxFor($class, $subject),
+            'students' => $students, 'existing' => $subject ? self::existing($students, (int) $subject['id'], $term) : [],
+            'term' => $term, 'evals' => $evals, 'terms' => Result::TERMS, 'max' => $this->maxFor($class, $subject),
+            'action' => '/results/entry', 'locked' => false,
         ]);
+    }
+
+    /** الدرجات الحالية: [enrollment_id][exam_type] => ['score','note'] */
+    public static function existing(array $students, int $subjectId, int $term): array
+    {
+        $out = [];
+        $ids = array_map(static fn($st) => (int) $st['enrollment_id'], $students);
+        if (!$ids) {
+            return [];
+        }
+        foreach (DB::all(
+            'SELECT enrollment_id, exam_type, score, note FROM results WHERE enrollment_id IN (' . DB::placeholders($ids) . ') AND subject_id = ? AND term = ? AND school_id = ?',
+            [...$ids, $subjectId, $term, sid()]
+        ) as $r) {
+            $out[(int) $r['enrollment_id']][$r['exam_type']] = $r;
+        }
+        return $out;
     }
 
     private function maxFor(?array $class, ?array $subject): float
@@ -94,57 +101,104 @@ final class ResultController extends Controller
         $class = ClassRoom::find((int) ($_POST['class_id'] ?? 0));
         $subjectId = (int) ($_POST['subject_id'] ?? 0);
         $term = Result::term($_POST['term'] ?? null);
-        $eval = (string) ($_POST['eval'] ?? '');
         $subject = null;
         foreach ($class ? Curriculum::planForClass($class) : [] as $s) {
             if ((int) $s['id'] === $subjectId) {
                 $subject = $s;
             }
         }
-        if (!$class || !$subject || $term === null || !in_array($eval, Curriculum::evaluations($class['level_code']), true)) {
+        if (!$class || !$subject || $term === null) {
             $this->flash('danger', 'بيانات غير صالحة.');
             $this->redirect('/results/entry');
         }
-        $max = $this->maxFor($class, $subject);
-        // المفاتيح في النموذج = معرّفات التسجيل في هذا القسم فقط
-        $valid = array_map('intval', array_column(Student::byClass((int) $class['id']), 'enrollment_id'));
-        $scores = is_array($_POST['score'] ?? null) ? $_POST['score'] : [];
-        $notes = is_array($_POST['note'] ?? null) ? $_POST['note'] : [];
-        $bad = 0;
-        $saved = 0;
+        $r = self::storeGrid($class, $subject, $term, $_POST);
+        if ($r === null) {
+            $this->flash('danger', 'بيانات غير صالحة.');
+            $this->redirect('/results/entry');
+        }
+        $this->flashSaved($r, $subject);
+        $this->redirect('/results/entry', $this->nextQuery($class, $subjectId, $term));
+    }
 
-        DB::transaction(function () use ($valid, $scores, $notes, $max, $subjectId, $term, $eval, &$bad, &$saved) {
-            foreach ($valid as $enrId) {
-                $raw = is_string($scores[$enrId] ?? null) ? str_replace(',', '.', trim($scores[$enrId])) : '';
-                $note = is_string($notes[$enrId] ?? null) ? mb_substr(trim($notes[$enrId]), 0, 255) : '';
-                $r = self::saveScore($enrId, $subjectId, $term, $eval, $raw, $note, $max);
-                if ($r === false) {
-                    $bad++;
-                } elseif ($r === true) {
-                    $saved++;
-                }
-            }
-        });
-        Audit::log('update', 'result', $subjectId, ['class_id' => $class['id'], 'term' => $term, 'eval' => $eval, 'saved' => $saved]);
+    /** رسالة نتيجة الحفظ */
+    protected function flashSaved(array $r, array $subject): void
+    {
+        [$saved, $bad, $max] = $r;
         $this->flash($bad ? 'warning' : 'success', $bad
             ? "تم حفظ {$saved} درجة. {$bad} درجة غير صالحة (يجب أن تكون بين 0 و " . num($max, 0) . ') ولم تُحفظ.'
-            : "تم حفظ {$saved} درجة لمادة «{$subject['name_ar']}» — " . Curriculum::evalLabel($eval) . '.');
-        $q = ['class_id' => $class['id'], 'subject_id' => $subjectId, 'term' => $term, 'eval' => $eval];
+            : "تم حفظ {$saved} درجة لمادة «{$subject['name_ar']}».");
+    }
+
+    /** معاملات العودة إلى الشاشة (أو المادة التالية عند «حفظ والتالية») */
+    protected function nextQuery(array $class, int $subjectId, int $term, ?array $allowed = null): array
+    {
+        $q = ['class_id' => $class['id'], 'subject_id' => $subjectId, 'term' => $term];
         if (!empty($_POST['next'])) {
-            $ids = array_map('intval', array_column(Curriculum::planForClass($class), 'id'));
+            $ids = $allowed ?? array_map('intval', array_column(Curriculum::planForClass($class), 'id'));
             $pos = array_search($subjectId, $ids, true);
             if ($pos !== false && isset($ids[$pos + 1])) {
                 $q['subject_id'] = $ids[$pos + 1];
             }
         }
-        $this->redirect('/results/entry', $q);
+        return $q;
     }
 
     /**
-     * حفظ نقطة واحدة مع سجل التعديل. النص الفارغ يحذف النقطة.
+     * حفظ جدول مادة كاملة. الصيغة: score[تقييم][تسجيل]، note[تسجيل] (ملاحظة الامتحان).
+     * الصيغة القديمة (eval + score[تسجيل]) ما زالت مقبولة.
+     * @return array{0:int,1:int,2:float}|null [المحفوظ، غير الصالح، الدرجة القصوى]
+     */
+    public static function storeGrid(array $class, array $subject, int $term, array $post): ?array
+    {
+        $evals = Curriculum::evaluations($class['level_code']);
+        $scores = is_array($post['score'] ?? null) ? $post['score'] : [];
+        $notes = is_array($post['note'] ?? null) ? $post['note'] : [];
+        if (isset($post['eval'])) {
+            if (!in_array($post['eval'], $evals, true)) {
+                return null;
+            }
+            $scores = [$post['eval'] => $scores];
+            $notes = [$post['eval'] => $notes];
+        } else {
+            $notes = [end($evals) => $notes];
+        }
+        $max = Curriculum::isPrimary($class['level_code']) ? (float) $subject['max_score'] : 20.0;
+        // المفاتيح = معرّفات التسجيل في هذا القسم فقط
+        $valid = array_map('intval', array_column(Student::byClass((int) $class['id']), 'enrollment_id'));
+        $subjectId = (int) $subject['id'];
+        $bad = 0;
+        $saved = 0;
+        DB::transaction(function () use ($valid, $scores, $notes, $evals, $max, $subjectId, $term, &$bad, &$saved) {
+            foreach ($evals as $eval) {
+                if (!is_array($scores[$eval] ?? null)) {
+                    continue; // تقييم غير مُرسل: لا نلمسه
+                }
+                foreach ($valid as $enrId) {
+                    if (!array_key_exists($enrId, $scores[$eval]) && !array_key_exists((string) $enrId, $scores[$eval])) {
+                        continue;
+                    }
+                    $v = $scores[$eval][$enrId];
+                    $raw = is_string($v) ? str_replace(',', '.', trim($v)) : '';
+                    $n = $notes[$eval][$enrId] ?? null;
+                    $note = is_string($n) ? mb_substr(trim($n), 0, 255) : null;
+                    $r = self::saveScore($enrId, $subjectId, $term, $eval, $raw, $note, $max);
+                    if ($r === false) {
+                        $bad++;
+                    } elseif ($r === true) {
+                        $saved++;
+                    }
+                }
+            }
+        });
+        Audit::log('update', 'result', $subjectId, ['class_id' => $class['id'], 'term' => $term, 'saved' => $saved]);
+        return [$saved, $bad, $max];
+    }
+
+    /**
+     * حفظ نقطة واحدة مع سجل التعديل. النص الفارغ يحذف النقطة. ملاحظة null = تبقى كما هي.
      * @return bool|null true = حُفظت، false = غير صالحة، null = لا شيء (فارغة)
      */
-    public static function saveScore(int $enrId, int $subjectId, int $term, string $eval, string $raw, string $note, float $max): ?bool
+    public static function saveScore(int $enrId, int $subjectId, int $term, string $eval, string $raw, ?string $note, float $max): ?bool
     {
         $existing = DB::one(
             'SELECT id, score FROM results WHERE enrollment_id = ? AND subject_id = ? AND term = ? AND exam_type = ? AND school_id = ?',
@@ -161,7 +215,10 @@ final class ResultController extends Controller
         if (!is_numeric($raw) || (float) $raw < 0 || (float) $raw > $max) {
             return false;
         }
-        $row = ['score' => round((float) $raw, 2), 'note' => $note ?: null, 'updated_by' => \App\Core\Auth::id()];
+        $row = ['score' => round((float) $raw, 2), 'updated_by' => \App\Core\Auth::id()];
+        if ($note !== null || !$existing) {
+            $row['note'] = $note ?: null;
+        }
         if ($old === null || abs($old - $row['score']) > 0.001) {
             self::logChange($enrId, $subjectId, $term, $eval, $old, $row['score']);
         }
