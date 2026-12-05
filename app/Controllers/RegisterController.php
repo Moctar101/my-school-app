@@ -11,7 +11,7 @@ use App\Core\Settings;
 use App\Core\Validator;
 use App\Models\Curriculum;
 
-/** تسجيل مدرسة جديدة على المنصة (تبقى قيد المراجعة حتى يفعّلها مالك المنصة) */
+/** تسجيل مدرسة جديدة على المنصة (تُفعَّل فوراً بفترة تجريبية، ويستطيع المالك إيقافها) */
 final class RegisterController extends Controller
 {
     public function show(): void
@@ -43,11 +43,12 @@ final class RegisterController extends Controller
             'city'        => 'required|string|max:80',
             'phone'       => 'required|phone',
             'full_name'   => 'required|string|min:3|max:150',
+            'school_code' => 'required|school_code',
             'username'    => 'required|username',
             'password'    => 'required|string',
         ]);
-        if (!$err && (int) DB::value('SELECT COUNT(*) FROM users WHERE username = ?', [$d['username']]) > 0) {
-            $err['username'] = 'اسم المستخدم مستعمل، اختر غيره.';
+        if (!$err && (int) DB::value('SELECT COUNT(*) FROM schools WHERE code = ?', [$d['school_code']]) > 0) {
+            $err['school_code'] = 'رمز المدرسة مستعمل، اختر غيره.';
         }
         if (!$err && ($p = Auth::passwordProblem((string) $d['password'], (string) $d['username']))) {
             $err['password'] = $p;
@@ -66,7 +67,7 @@ final class RegisterController extends Controller
 
         $schoolId = DB::transaction(static function () use ($d) {
             $schoolId = DB::insert('schools', [
-                'name' => $d['school_name'], 'stage' => $d['stage'], 'city' => $d['city'], 'phone' => $d['phone'],
+                'code' => $d['school_code'], 'name' => $d['school_name'], 'stage' => $d['stage'], 'city' => $d['city'], 'phone' => $d['phone'],
                 // تفعيل فوري بفترة تجريبية (14 يوماً افتراضياً)؛ يبقى للمالك إيقافها من لوحة المنصة
                 'status' => 'active', 'activated_at' => date('Y-m-d H:i:s'),
                 'trial_ends' => date('Y-m-d', strtotime('+' . self::trialDays() . ' days')), 'created_at' => date('Y-m-d H:i:s'),
@@ -78,6 +79,7 @@ final class RegisterController extends Controller
             Settings::set('school_address', (string) $d['city'], $schoolId);
             Settings::set('director_name', (string) $d['full_name'], $schoolId);
             Curriculum::seedSchool($schoolId, $d['stage'], $yearId);
+            \App\Models\School::seedExpenseCategories($schoolId);
             DB::insert('users', [
                 'school_id' => $schoolId, 'username' => $d['username'], 'full_name' => $d['full_name'], 'role_id' => Auth::ADMIN,
                 'password_hash' => password_hash((string) $d['password'], PASSWORD_DEFAULT), 'is_active' => 1,
@@ -86,8 +88,8 @@ final class RegisterController extends Controller
         });
         Audit::log('register', 'school', $schoolId, ['name' => $d['school_name'], 'city' => $d['city']], $schoolId);
         $this->clearOld();
-        $this->flash('success', 'تم تسجيل «' . $d['school_name'] . '» وتفعيل الحساب: فترة تجريبية مجانية ' . self::trialDays() . ' يوماً. سجّل الدخول الآن.');
-        $this->redirect('/login');
+        $this->flash('success', 'تم تسجيل «' . $d['school_name'] . '» وتفعيل الحساب: فترة تجريبية مجانية ' . self::trialDays() . ' يوماً. رمز مدرستك: ' . $d['school_code'] . ' — سجّل الدخول الآن.');
+        $this->redirect('/login', ['school' => $d['school_code']]);
     }
 
     /** أيام التجربة من إعداد المنصة (trial_days)، افتراضياً 14 */

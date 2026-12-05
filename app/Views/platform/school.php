@@ -12,6 +12,7 @@ $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) 
       <span class="chip"><?= e(App\Models\Curriculum::STAGES[$s['stage']] ?? '') ?></span>
       <?php if ((int) $s['is_exempt']): ?><span class="chip chip-good">معفاة من الاشتراك</span><?php endif; ?>
       <span class="chip num">#<?= (int) $s['id'] ?></span>
+      <span class="chip num ltr" title="رمز الدخول"><i class="bi bi-key"></i> <?= e($s['code']) ?></span>
     </p>
   </div>
   <div class="profile-actions">
@@ -23,6 +24,17 @@ $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) 
     <?php endif; ?>
   </div>
 </section>
+
+<?php if ($demoPassword !== null): ?>
+  <div class="alert alert-info mt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+    <div><b>مدرسة عرض</b> — بيانات وهمية. الدخول: رمز المدرسة <b class="num ltr"><?= e($s['code']) ?></b>،
+      الحسابات <span class="num ltr">admin</span> / <span class="num ltr">surv</span> / <span class="num ltr">compta</span> / <span class="num ltr">prof1</span>…،
+      كلمة المرور <b class="num ltr"><?= e($demoPassword) ?></b></div>
+    <form method="post" action="<?= e(url('/platform/schools/' . $s['id'] . '/demo-reset')) ?>" data-confirm="إعادة مدرسة العرض إلى حالتها الأولى؟ كل ما أُضيف أو عُدّل فيها يُحذف.">
+      <?= csrf_field() ?><button class="btn btn-sm btn-outline-danger"><i class="bi bi-arrow-counterclockwise"></i> إعادة التعيين</button>
+    </form>
+  </div>
+<?php endif; ?>
 
 <div class="kpis mt-3">
   <?php foreach ($stats as $k => $v): ?><div class="kpi"><span class="kpi-label"><?= e($k) ?></span><span class="kpi-value"><?= num($v) ?></span></div><?php endforeach; ?>
@@ -63,6 +75,8 @@ $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) 
     <form method="post" action="<?= e(url('/platform/schools/' . $s['id'])) ?>" class="row g-2">
       <?= csrf_field() ?>
       <div class="col-12"><label class="form-label">الاسم</label><input class="form-control" name="name" required maxlength="150" value="<?= e($s['name']) ?>"></div>
+      <div class="col-12"><label class="form-label">رمز المدرسة (للدخول)</label><input class="form-control num" name="code" required maxlength="20" dir="ltr" pattern="[a-z0-9][a-z0-9\-]{1,18}[a-z0-9]" value="<?= e($s['code']) ?>">
+        <div class="form-text">تغييره يتطلب إبلاغ مستخدمي المدرسة بالرمز الجديد.</div></div>
       <div class="col-12"><label class="form-label">الاسم بالفرنسية</label><input class="form-control" name="name_fr" dir="ltr" maxlength="150" value="<?= e($s['name_fr']) ?>"></div>
       <div class="col-6"><label class="form-label">المدينة</label><input class="form-control" name="city" maxlength="80" value="<?= e($s['city']) ?>"></div>
       <div class="col-6"><label class="form-label">الهاتف</label><input class="form-control num" name="phone" maxlength="40" dir="ltr" value="<?= e($s['phone']) ?>"></div>
@@ -100,6 +114,16 @@ $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) 
     <?php endif; ?>
   </section>
 </div>
+
+<section class="panel mt-3">
+  <h2 class="h6 fw-bold"><i class="bi bi-arrow-counterclockwise"></i> استرجاع نسخة احتياطية</h2>
+  <p class="small text-muted">ارفع ملف النسخة (zip أو json.gz) الذي نزّله مدير هذه المدرسة. ستظهر معاينة قبل أي تغيير، والاسترجاع لا يقبل إلا نسخة هذه المدرسة ولا يمس غيرها.</p>
+  <form method="post" action="<?= e(url('/platform/schools/' . $s['id'] . '/backup')) ?>" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap">
+    <?= csrf_field() ?>
+    <input class="form-control w-auto" type="file" name="file" accept=".zip,.gz,.json,application/zip,application/gzip" required>
+    <button class="btn btn-outline-primary"><i class="bi bi-eye"></i> معاينة</button>
+  </form>
+</section>
 
 <?php if ((int) array_values($stats)[0] === 0): ?>
 <section class="panel danger-zone mt-3">

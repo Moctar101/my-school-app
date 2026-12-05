@@ -25,7 +25,7 @@
       'text' => 'أنشئ الأقسام أو اختر السنة الحالية من صفحة الأقسام والسنوات.', 'actionUrl' => url('/classes'), 'actionLabel' => 'الأقسام والسنوات']) ?>
 <?php elseif (!$students): ?>
   <?php App\Core\View::partial('empty', ['icon' => 'bi-people', 'title' => 'لا تلاميذ نشطون في هذا القسم',
-      'text' => $inactive ? "في القسم {$inactive} تلميذ لكن حالتهم «غير نشط». عدّل حالتهم من ملفاتهم." : 'أضف التلاميذ إلى هذا القسم أولاً.',
+      'text' => $inactive ? "في القسم {$inactive} تلميذ لكن حالتهم مؤرشفة. استرجعهم من «التلاميذ ← المؤرشفون»." : 'أضف التلاميذ إلى هذا القسم أولاً.',
       'actionUrl' => url('/students', ['class_id' => $class['id'], 'status' => '']), 'actionLabel' => 'تلاميذ القسم']) ?>
 <?php else: ?>
 <form method="post" action="<?= e(url('/attendance/roll')) ?>" class="roll" data-roll>

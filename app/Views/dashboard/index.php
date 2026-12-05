@@ -62,6 +62,12 @@ $greet = $hour < 12 ? 'صباح الخير' : 'مساء الخير';
   <?php endif; ?>
 </div>
 
+<div class="counts-strip" aria-label="بنية المدرسة">
+  <a href="<?= e(url(can([1]) ? '/teachers' : (can([2]) ? '/employees' : '/'))) ?>"><i class="bi bi-easel" aria-hidden="true"></i><b class="num"><?= num($counts['teachers']) ?></b><span>أستاذ<?= $counts['accounts'] ? ' · <span class="num">' . num($counts['accounts']) . '</span> بحساب' : '' ?></span></a>
+  <a href="<?= e(url($isStaff ? '/classes' : '/')) ?>"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><b class="num"><?= num($counts['classes']) ?></b><span>قسم</span></a>
+  <a href="<?= e(url($isStaff ? '/subjects' : '/')) ?>"><i class="bi bi-journal-bookmark" aria-hidden="true"></i><b class="num"><?= num($counts['subjects']) ?></b><span>مادة</span></a>
+</div>
+
 <div class="grid-2">
   <?php if ($isFinance && !empty($chart)): ?>
   <section class="panel">

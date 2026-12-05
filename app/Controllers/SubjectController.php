@@ -35,7 +35,7 @@ final class SubjectController extends Controller
             [sid(), $level, (string) $series]
         ) : [];
         $subjects = DB::all(
-            'SELECT s.*, (SELECT COUNT(*) FROM Results r WHERE r.subject_id = s.id AND r.school_id = s.school_id) AS results_count,
+            'SELECT s.*, (SELECT COUNT(*) FROM results r WHERE r.subject_id = s.id AND r.school_id = s.school_id) AS results_count,
                     (SELECT COUNT(*) FROM subject_plans p WHERE p.subject_id = s.id AND p.school_id = s.school_id) AS plans_count
              FROM subjects s WHERE s.school_id = ? ORDER BY s.display_order, s.id',
             [sid()]
@@ -85,11 +85,11 @@ final class SubjectController extends Controller
     public function destroy(int $id): void
     {
         $s = DB::find('subjects', $id) ?? $this->notFound();
-        if ((int) DB::value('SELECT COUNT(*) FROM Results WHERE subject_id = ? AND school_id = ?', [$id, sid()]) > 0) {
+        if ((int) DB::value('SELECT COUNT(*) FROM results WHERE subject_id = ? AND school_id = ?', [$id, sid()]) > 0) {
             $this->flash('warning', 'لا يمكن حذف مادة لها درجات مسجلة.');
             $this->back2();
         }
-        DB::run('DELETE FROM subject_plans WHERE subject_id = ? AND school_id = ?', [$id, sid()]);
+        // خطط المستويات وإسناد الأساتذة تُحذف معها تلقائياً (ON DELETE CASCADE)
         DB::delete('subjects', $id);
         Audit::log('delete', 'subject', $id, ['name' => $s['name_ar']]);
         $this->flash('success', 'تم حذف المادة.');

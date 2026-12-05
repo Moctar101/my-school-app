@@ -12,13 +12,15 @@ final class Audit
         'create' => 'إضافة', 'update' => 'تعديل', 'delete' => 'حذف', 'password_change' => 'تغيير كلمة المرور',
         'settings' => 'تعديل الإعدادات', 'export' => 'تصدير بيانات', 'register' => 'تسجيل مدرسة جديدة',
         'impersonate' => 'دخول المالك للدعم الفني', 'activate' => 'تفعيل', 'suspend' => 'إيقاف', 'subscription' => 'اشتراك',
+        'import' => 'استيراد من ملف', 'archive' => 'أرشفة', 'restore' => 'استرجاع من الأرشيف', 'backup' => 'نسخة احتياطية', 'restore_backup' => 'استرجاع نسخة احتياطية',
+        'unlock' => 'إذن تعديل بعد القفل', 'lock' => 'سحب إذن التعديل', 'denied' => 'رفض (نقاط مقفلة)',
     ];
 
     public const ENTITIES = [
         'user' => 'مستخدم', 'student' => 'تلميذ', 'payment' => 'دفعة', 'expense' => 'مصروف',
         'salary' => 'راتب', 'employee' => 'موظف', 'attendance' => 'غياب', 'result' => 'نتيجة',
         'class' => 'قسم', 'year' => 'سنة دراسية', 'subject' => 'مادة', 'settings' => 'الإعدادات', 'route' => 'صفحة',
-        'school' => 'مدرسة', 'platform' => 'المنصة',
+        'school' => 'مدرسة', 'platform' => 'المنصة', 'assignment' => 'إسناد مادة', 'grade_lock' => 'قفل النقاط',
     ];
 
     public static function log(string $action, string $entity, ?int $entityId = null, array $details = [], $schoolId = false): void

@@ -8,25 +8,25 @@ declare(strict_types=1);
 mt_srand(7);
 $c = (require __DIR__ . '/../../app/config/config.php')['db'];
 $pdo = new PDO("mysql:host={$c['host']};dbname={$c['name']};charset=utf8mb4", $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$pdo->exec("DELETE FROM Results WHERE school_id = 2 AND term IN ('الثاني','الثالث')");
-$ins = $pdo->prepare('INSERT INTO Results (school_id, student_id, subject_id, class_id, academic_year_id, term, exam_type, score) VALUES (2,?,?,?,?,?,?,?)');
+$pdo->exec('DELETE FROM results WHERE school_id = 2 AND term IN (2, 3)');
+$ins = $pdo->prepare('INSERT INTO results (school_id, enrollment_id, subject_id, term, exam_type, score) VALUES (2,?,?,?,?,?)');
 $n = 0;
-foreach ($pdo->query("SELECT DISTINCT c.* FROM classes c JOIN students s ON s.class_id = c.id WHERE c.school_id = 2")->fetchAll(PDO::FETCH_ASSOC) as $cls) {
+foreach ($pdo->query("SELECT DISTINCT c.* FROM classes c JOIN enrollments e ON e.class_id = c.id WHERE c.school_id = 2")->fetchAll(PDO::FETCH_ASSOC) as $cls) {
     $plan = $pdo->prepare('SELECT subject_id, max_score FROM subject_plans WHERE school_id = 2 AND level_code = ? AND COALESCE(series, "") = ?');
     $plan->execute([$cls['level_code'], (string) $cls['series']]);
     $plan = $plan->fetchAll(PDO::FETCH_ASSOC);
-    $st = $pdo->prepare('SELECT id FROM students WHERE class_id = ? ORDER BY id');
+    $st = $pdo->prepare('SELECT id FROM enrollments WHERE class_id = ? ORDER BY student_id');
     $st->execute([$cls['id']]);
     $ids = $st->fetchAll(PDO::FETCH_COLUMN);
     $primary = str_ends_with((string) $cls['level_code'], 'AF');
     foreach ($ids as $i => $sid) {
-        foreach (['الثاني', 'الثالث'] as $term) {
-            if ($term === 'الثالث' && $i === count($ids) - 1) { continue; } // آخر تلميذ: فصل ثالث مفقود
+        foreach ([2, 3] as $term) {
+            if ($term === 3 && $i === count($ids) - 1) { continue; } // آخر تلميذ: فصل ثالث مفقود
             foreach ($plan as $p) {
                 foreach ($primary ? ['امتحان'] : ['فرض1', 'فرض2', 'امتحان'] as $ev) {
                     $max = $primary ? (float) $p['max_score'] : 20;
                     $score = $i < 2 ? $max * 0.75 : round(mt_rand(25, 95) / 100 * $max * 2) / 2;
-                    $ins->execute([$sid, $p['subject_id'], $cls['id'], $cls['school_year_id'], $term, $ev, $score]);
+                    $ins->execute([$sid, $p['subject_id'], $term, $ev, $score]);
                     $n++;
                 }
             }

@@ -48,7 +48,7 @@ function check(bool $c, string $msg): void
 }
 
 /** إعادة حساب مستقلة لمعدل تلميذ في فصل: [avg|null, missing] */
-function expected(int $sid, array $plan, bool $primary, float $scale, float $w, string $term, int $school): array
+function expected(int $enrId, array $plan, bool $primary, float $scale, float $w, int $term, int $school): array
 {
     $num = 0.0;
     $den = 0.0;
@@ -56,8 +56,8 @@ function expected(int $sid, array $plan, bool $primary, float $scale, float $w, 
     $sumMax = array_sum(array_map(static fn($p) => (float) $p['max_score'], $plan));
     foreach ($plan as $p) {
         $sc = [];
-        foreach (DB::all('SELECT exam_type, score FROM Results WHERE student_id = ? AND subject_id = ? AND term = ? AND school_id = ?',
-            [$sid, $p['id'], $term, $school]) as $r) {
+        foreach (DB::all('SELECT exam_type, score FROM results WHERE enrollment_id = ? AND subject_id = ? AND term = ? AND school_id = ?',
+            [$enrId, $p['id'], $term, $school]) as $r) {
             $sc[$r['exam_type']] = (float) $r['score'];
         }
         if ($primary) {
@@ -96,22 +96,22 @@ foreach ([1, 2] as $school) {
     $w = (float) Settings::get('comp_weight', 2);
     // أوزان الفصول تُقرأ من جدول settings مباشرة (لا من Result) حتى يبقى الحساب مستقلاً
     $weights = [];
-    foreach (Result::TERMS as $i => $t) {
-        $v = DB::value('SELECT setting_value FROM settings WHERE school_id = ? AND setting_key = ?', [$school, 'term_w' . ($i + 1)]);
+    foreach (array_keys(Result::TERMS) as $t) {
+        $v = DB::value('SELECT setting_value FROM settings WHERE school_id = ? AND setting_key = ?', [$school, 'term_w' . $t]);
         $weights[$t] = $v === null || $v === '' ? 1.0 : (float) $v;
     }
-    foreach (DB::all('SELECT * FROM classes WHERE school_id = ? AND id IN (SELECT class_id FROM students WHERE school_number >= 5000) ORDER BY id', [$school]) as $class) {
+    foreach (DB::all('SELECT * FROM classes WHERE school_id = ? AND id IN (SELECT e.class_id FROM enrollments e JOIN students s ON s.id = e.student_id WHERE s.school_number >= 5000) ORDER BY id', [$school]) as $class) {
         $classesTested++;
         $primary = Curriculum::isPrimary($class['level_code']);
         $label = "مدرسة $school {$class['level_code']}";
-        $seeded = array_map('intval', array_column(DB::all('SELECT id FROM students WHERE class_id = ? AND school_number >= 5000 ORDER BY school_number', [$class['id']]), 'id'));
+        $seeded = array_map('intval', array_column(DB::all('SELECT s.id FROM students s JOIN enrollments e ON e.student_id = s.id WHERE e.class_id = ? AND s.school_number >= 5000 ORDER BY s.school_number', [$class['id']]), 'id'));
         $termExp = [];
 
-        foreach (Result::TERMS as $term) {
+        foreach (array_keys(Result::TERMS) as $term) {
             $sheet = Result::classSheet($class, $term);
             $exp = [];
             foreach ($sheet['rows'] as $row) {
-                $exp[(int) $row['student']['id']] = expected((int) $row['student']['id'], $sheet['plan'], $primary, $sheet['scale'], $w, $term, $school);
+                $exp[(int) $row['student']['id']] = expected((int) $row['student']['enrollment_id'], $sheet['plan'], $primary, $sheet['scale'], $w, $term, $school);
             }
             $pool = array_map(static fn($e) => $e[0], array_filter($exp, static fn($e) => $e[0] !== null && $e[1] === 0));
             foreach ($sheet['rows'] as $row) {
@@ -125,7 +125,7 @@ foreach ([1, 2] as $school) {
                 }
                 $termExp[$id][$term] = ['avg' => $ea, 'missing' => $em];
             }
-            if ($term === 'الأول') {
+            if ($term === 1) {
                 $byId = array_column(array_map(static fn($r) => ['id' => (int) $r['student']['id']] + $r, $sheet['rows']), null, 'id');
                 // الحالات الحدّية المزروعة
                 check($byId[$seeded[0]]['rank'] !== null && $byId[$seeded[0]]['rank'] === $byId[$seeded[1]]['rank'], "$label: المتساويان i=0 و i=1 لهما نفس الرتبة");
@@ -140,7 +140,7 @@ foreach ([1, 2] as $school) {
             $complete = true;
             $sum = 0.0;
             $wsum = 0.0;
-            foreach (Result::TERMS as $t) {
+            foreach (array_keys(Result::TERMS) as $t) {
                 $e = $terms[$t];
                 if ($e['avg'] === null || ($e['missing'] > 0 && !getenv('CALC_ALLOW_PARTIAL_TERM'))) {
                     $complete = false;

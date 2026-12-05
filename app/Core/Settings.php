@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace App\Core;
 
 /**
- * إعدادات كل مدرسة (school_id = المدرسة الحالية) وإعدادات المنصة (school_id = 0).
+ * إعدادات كل مدرسة (جدول settings) وإعدادات المنصة (جدول platform_settings، يُشار إليها بالمعرّف 0).
  */
 final class Settings
 {
@@ -30,6 +30,11 @@ final class Settings
         'term_w2'           => '1',
         'term_w3'           => '1',
         'director_name'     => '',
+        // الحذف النهائي للتلاميذ والموظفين المؤرشفين متاح للمدير بعد هذه المدة (بالأيام)
+        'purge_after_days'  => '30',
+        'grade_lock_1'      => '',   // تاريخ قفل نقاط الفصل للأساتذة (فارغ = مفتوح)
+        'grade_lock_2'      => '',
+        'grade_lock_3'      => '',
         'logo_file'         => '',
         // رسالة تذكير الأولياء عبر واتساب
         'wa_reminder'       => 'السلام عليكم {guardian}، نذكّركم بأن رسوم التلميذ(ة) {student} ({class}) لشهر {months} لم تُسدَّد بعد. المبلغ المتبقي: {amount}. شكراً لتعاونكم — {school}',
@@ -48,10 +53,17 @@ final class Settings
         'maintenance_message' => 'المنصة في صيانة قصيرة، نعود قريباً.',
         'announcement'        => '',
         'logo_file'           => '',
+        'demo_password'       => '',   // كلمة مرور حسابات مدرسة العرض (تُعرض للمالك فقط)
     ];
 
     /** @var array<int,array> */
     private static array $cache = [];
+
+    /** تفريغ ذاكرة الإعدادات (بعد استرجاع نسخة احتياطية مثلاً) */
+    public static function flush(): void
+    {
+        self::$cache = [];
+    }
 
     public static function all(?int $schoolId = null): array
     {
@@ -63,13 +75,15 @@ final class Settings
                 $data['school_name'] = (string) ($school['name'] ?? '');
             }
             try {
-                foreach (DB::all('SELECT setting_key, setting_value FROM settings WHERE school_id = ?', [$sid]) as $r) {
+                $rows = $sid === 0 ? DB::all('SELECT setting_key, setting_value FROM platform_settings')
+                    : DB::all('SELECT setting_key, setting_value FROM settings WHERE school_id = ?', [$sid]);
+                foreach ($rows as $r) {
                     if ($r['setting_value'] !== null && $r['setting_value'] !== '') {
                         $data[$r['setting_key']] = (string) $r['setting_value'];
                     }
                 }
             } catch (\PDOException $e) {
-                // قبل تشغيل سكربت الترقية
+                // قاعدة غير مهيأة بعد
             }
             self::$cache[$sid] = $data;
         }
@@ -97,11 +111,12 @@ final class Settings
         if ($sid > 0 && $key === 'school_name') {
             DB::run('UPDATE schools SET name = ? WHERE id = ?', [$value, $sid]);
         }
-        $exists = (int) DB::value('SELECT COUNT(*) FROM settings WHERE school_id = ? AND setting_key = ?', [$sid, $key]);
-        if ($exists) {
-            DB::run('UPDATE settings SET setting_value = ? WHERE school_id = ? AND setting_key = ?', [$value, $sid, $key]);
+        if ($sid === 0) {
+            DB::run('INSERT INTO platform_settings (setting_key, setting_value) VALUES (?, ?)
+                     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [$key, $value]);
         } else {
-            DB::run('INSERT INTO settings (school_id, setting_key, setting_value) VALUES (?, ?, ?)', [$sid, $key, $value]);
+            DB::run('INSERT INTO settings (school_id, setting_key, setting_value) VALUES (?, ?, ?)
+                     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [$sid, $key, $value]);
         }
         unset(self::$cache[$sid]);
     }

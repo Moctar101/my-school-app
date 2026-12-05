@@ -1,7 +1,8 @@
 <?php
 /**
  * جدول المسارات والصلاحيات.
- * أدوار المدرسة: 1 = مدير، 2 = مراقب، 3 = محاسب — ومالك المنصة: 9
+ * أدوار المدرسة: 1 = مدير، 2 = مراقب، 3 = محاسب، 4 = أستاذ — ومالك المنصة: 9
+ * الأستاذ لا يصل إلا إلى مسارات TEACHER (أي مسار آخر = 403).
  * أي مسار غير موجود هنا لا يمكن الوصول إليه.
  *
  * @var App\Core\Router $router
@@ -14,6 +15,7 @@ use App\Core\Router;
 const ADMIN = [1];
 const STAFF = [1, 2];          // المدير + المراقب
 const FINANCE = [1, 3];        // المدير + المحاسب
+const TEACHER = [4];
 const ALL = Router::ANY;
 const OWNER = Router::OWNER;
 
@@ -37,7 +39,7 @@ $router->get('/accountant', [C\PaymentController::class, 'legacy'], FINANCE);
 $router->get('/accountant/payments', [C\PaymentController::class, 'legacy'], FINANCE);
 
 // ---------------- المدرسة ----------------
-$router->get('/', [C\DashboardController::class, 'index'], ALL);
+$router->get('/', [C\DashboardController::class, 'index'], [1, 2, 3, 4]);   // الأستاذ يُوجَّه إلى مساحته
 $router->get('/subscription', [C\SubscriptionController::class, 'show'], ALL);
 
 // التلاميذ
@@ -46,9 +48,17 @@ $router->get('/students/create', [C\StudentController::class, 'create'], STAFF);
 $router->post('/students', [C\StudentController::class, 'store'], STAFF);
 $router->get('/students/export', [C\StudentController::class, 'export'], ADMIN);  // يحتوي الرقم الوطني وهاتف الولي: للمدير فقط
 $router->get('/students/print', [C\StudentController::class, 'printList'], STAFF);
+$router->get('/students/import', [C\ImportController::class, 'students'], STAFF);
+$router->get('/students/import/template', [C\ImportController::class, 'studentsTemplate'], STAFF);
+$router->post('/students/import', [C\ImportController::class, 'studentsUpload'], STAFF);
+$router->post('/students/import/map', [C\ImportController::class, 'studentsMap'], STAFF);
+$router->post('/students/import/run', [C\ImportController::class, 'studentsRun'], STAFF);
 $router->get('/students/{id}', [C\StudentController::class, 'show'], ALL);
 $router->get('/students/{id}/edit', [C\StudentController::class, 'edit'], STAFF);
 $router->post('/students/{id}', [C\StudentController::class, 'update'], STAFF);
+$router->post('/students/{id}/enroll', [C\StudentController::class, 'enroll'], STAFF);
+$router->post('/students/{id}/archive', [C\StudentController::class, 'archive'], ADMIN);
+$router->post('/students/{id}/restore', [C\StudentController::class, 'restore'], ADMIN);
 $router->post('/students/{id}/delete', [C\StudentController::class, 'destroy'], ADMIN);
 $router->get('/students/{id}/statement', [C\PaymentController::class, 'statement'], FINANCE);
 $router->get('/students/{id}/photo', [C\MediaController::class, 'studentPhoto'], ALL);
@@ -91,6 +101,7 @@ $router->get('/results/entry', [C\ResultController::class, 'entry'], STAFF);
 $router->post('/results/entry', [C\ResultController::class, 'saveEntry'], STAFF);
 $router->get('/results/log', [C\ResultController::class, 'log'], ADMIN);
 $router->get('/results/transcript/{id}', [C\ResultController::class, 'transcript'], STAFF);
+$router->get('/results/transcripts', [C\ResultController::class, 'classTranscripts'], STAFF);
 
 // الرسوم
 $router->get('/payments', [C\PaymentController::class, 'index'], FINANCE);
@@ -107,6 +118,8 @@ $router->get('/api/students/{id}/paid', [C\PaymentController::class, 'apiPaid'],
 // المصاريف والرواتب
 $router->get('/expenses', [C\ExpenseController::class, 'index'], FINANCE);
 $router->post('/expenses', [C\ExpenseController::class, 'store'], FINANCE);
+$router->post('/expenses/categories', [C\ExpenseController::class, 'addCategory'], FINANCE);
+$router->post('/expenses/categories/{id}/delete', [C\ExpenseController::class, 'deleteCategory'], FINANCE);
 $router->get('/expenses/export', [C\ExpenseController::class, 'export'], FINANCE);
 $router->post('/expenses/{id}', [C\ExpenseController::class, 'update'], FINANCE);
 $router->post('/expenses/{id}/delete', [C\ExpenseController::class, 'destroy'], FINANCE);
@@ -122,6 +135,10 @@ $router->get('/salaries/{id}/receipt', [C\SalaryController::class, 'receipt'], F
 $router->get('/employees', [C\EmployeeController::class, 'index'], STAFF);
 $router->post('/employees', [C\EmployeeController::class, 'store'], STAFF);
 $router->get('/employees/export', [C\EmployeeController::class, 'export'], ADMIN);
+$router->get('/employees/import', [C\ImportController::class, 'employees'], ADMIN);   // يحتوي الرواتب: للمدير فقط
+$router->get('/employees/import/template', [C\ImportController::class, 'employeesTemplate'], ADMIN);
+$router->post('/employees/import', [C\ImportController::class, 'employeesUpload'], ADMIN);
+$router->post('/employees/import/run', [C\ImportController::class, 'employeesRun'], ADMIN);
 $router->post('/employees/{id}', [C\EmployeeController::class, 'update'], STAFF);
 $router->post('/employees/{id}/delete', [C\EmployeeController::class, 'destroy'], ADMIN);
 
@@ -134,6 +151,21 @@ $router->post('/users/{id}/delete', [C\UserController::class, 'destroy'], ADMIN)
 $router->get('/settings', [C\SettingsController::class, 'index'], ADMIN);
 $router->post('/settings', [C\SettingsController::class, 'update'], ADMIN);
 $router->get('/audit', [C\AuditController::class, 'index'], ADMIN);
+$router->get('/backup', [C\BackupController::class, 'index'], ADMIN);
+$router->get('/backup/download', [C\BackupController::class, 'download'], ADMIN);
+
+// الأساتذة: الإسناد وقفل النقاط (المدير)
+$router->get('/teachers', [C\AssignmentController::class, 'index'], ADMIN);
+$router->post('/teachers/assign', [C\AssignmentController::class, 'save'], ADMIN);
+$router->post('/teachers/locks', [C\AssignmentController::class, 'locks'], ADMIN);
+$router->post('/teachers/assignments/{id}/unlock', [C\AssignmentController::class, 'unlock'], ADMIN);
+
+// مساحة الأستاذ
+$router->get('/teacher', [C\TeacherController::class, 'home'], TEACHER);
+$router->get('/teacher/attendance', [C\TeacherController::class, 'attendance'], TEACHER);
+$router->post('/teacher/attendance', [C\TeacherController::class, 'saveAttendance'], TEACHER);
+$router->get('/teacher/grades', [C\TeacherController::class, 'grades'], TEACHER);
+$router->post('/teacher/grades', [C\TeacherController::class, 'saveGrades'], TEACHER);
 
 // ---------------- لوحة مالك المنصة ----------------
 $router->get('/platform', [C\PlatformController::class, 'dashboard'], OWNER);
@@ -146,6 +178,11 @@ $router->post('/platform/schools/{id}/exempt', [C\PlatformController::class, 'to
 $router->post('/platform/schools/{id}/subscription', [C\PlatformController::class, 'addSubscription'], OWNER);
 $router->post('/platform/schools/{id}/enter', [C\PlatformController::class, 'impersonate'], OWNER);
 $router->post('/platform/schools/{id}/delete', [C\PlatformController::class, 'deleteSchool'], OWNER);
+$router->post('/platform/demo', [C\PlatformController::class, 'createDemo'], OWNER);
+$router->post('/platform/schools/{id}/backup', [C\BackupController::class, 'upload'], OWNER);
+$router->get('/platform/schools/{id}/restore', [C\BackupController::class, 'preview'], OWNER);
+$router->post('/platform/schools/{id}/restore', [C\BackupController::class, 'confirm'], OWNER);
+$router->post('/platform/schools/{id}/demo-reset', [C\PlatformController::class, 'resetDemo'], OWNER);
 $router->post('/platform/subscriptions/{id}/delete', [C\PlatformController::class, 'deleteSubscription'], OWNER);
 $router->post('/platform/leave', [C\PlatformController::class, 'leave'], OWNER);
 $router->get('/platform/subscriptions', [C\PlatformController::class, 'subscriptions'], OWNER);

@@ -113,8 +113,9 @@ final class DB
      * والتعديل والحذف بالمعرّف يُقيَّدان تلقائياً بمدرسة المستخدم الحالي
      * (طبقة حماية ثانية ضد الوصول لبيانات مدرسة أخرى).
      */
-    public const TENANT_TABLES = ['students', 'classes', 'school_years', 'subjects', 'subject_plans', 'Results',
-        'attendance_students', 'staff_attendance', 'payments', 'expenses', 'salaries', 'employees', 'grade_log'];
+    public const TENANT_TABLES = ['students', 'enrollments', 'classes', 'school_years', 'subjects', 'subject_plans', 'results',
+        'attendance_students', 'staff_attendance', 'payments', 'expenses', 'expense_categories', 'salaries', 'employees',
+        'grade_log', 'teacher_assignments'];
 
     private static function scoped(string $table): bool
     {

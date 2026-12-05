@@ -5,9 +5,15 @@
   <?= csrf_field() ?>
   <h2 class="h5 fw-bold mb-3">تسجيل الدخول</h2>
   <div class="mb-3">
+    <label for="school_code" class="form-label">رمز المدرسة</label>
+    <input type="text" id="school_code" name="school_code" class="form-control form-control-lg" maxlength="20"
+           autocomplete="organization" autocapitalize="none" spellcheck="false" dir="ltr" value="<?= e($schoolCode ?? '') ?>"<?= empty($schoolCode) ? ' autofocus' : '' ?>>
+    <div class="form-text">يعطيك إياه مدير المدرسة، ويُحفظ على هذا الجهاز بعد أول دخول.</div>
+  </div>
+  <div class="mb-3">
     <label for="username" class="form-label">اسم المستخدم</label>
     <input type="text" id="username" name="username" class="form-control form-control-lg" required maxlength="100"
-           autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" value="<?= e(old('username')) ?>" autofocus>
+           autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" value="<?= e(old('username')) ?>"<?= empty($schoolCode) ? '' : ' autofocus' ?>>
   </div>
   <div class="mb-4">
     <label for="password" class="form-label">كلمة المرور</label>

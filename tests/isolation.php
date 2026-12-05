@@ -4,7 +4,7 @@
  * يُشغَّل بعد tests/fixtures/seed.php (tests/run.sh يفعل ذلك):
  *   php tests/isolation.php http://127.0.0.1:8000
  *
- * 1) مدير المدرسة 2 (falah) يطلب معرّفات المدرسة 1 (GET + POST) ⇒ لا بيانات ولا تعديل (بصمة 12 جدولاً).
+ * 1) مدير المدرسة 2 (falah) يطلب معرّفات المدرسة 1 (GET + POST) ⇒ لا بيانات ولا تعديل (بصمة 17 جدولاً).
  * 2) المراقب والمحاسب على صفحات خارج صلاحياتهم ⇒ 403.
  * 3) اشتراك منتهٍ منذ 10 أيام ⇒ قراءة وتصدير فقط. منذ 40 يوماً ⇒ قفل تام. ثم تُعاد المدرسة كما كانت.
  */
@@ -27,11 +27,11 @@ function check(bool $cond, string $msg): void
         echo "FAIL: $msg\n";
     }
 }
-function login(string $base, string $u, string $p): Client
+function login(string $base, string $u, string $p, string $code = 'najah'): Client
 {
     $cl = new Client($base);
     $cl->get('/login');
-    $cl->post('/login', ['username' => $u, 'password' => $p], 0);
+    $cl->post('/login', ['school_code' => $code, 'username' => $u, 'password' => $p], 0);
     if ($cl->code !== 302) {
         throw new RuntimeException("login $u failed ({$cl->code})");
     }
@@ -39,7 +39,7 @@ function login(string $base, string $u, string $p): Client
     return $cl;
 }
 $tables = ['students', 'classes', 'payments', 'expenses', 'salaries', 'employees', 'users', 'subjects', 'subject_plans',
-    'attendance_students', 'school_years', 'Results'];
+    'attendance_students', 'school_years', 'results', 'enrollments', 'grade_log', 'teacher_assignments', 'expense_categories'];
 $fingerprint = function (int $school) use ($pdo, $tables): array {
     $o = [];
     foreach ($tables as $t) {
@@ -54,7 +54,8 @@ $one = fn(string $sql) => $pdo->query($sql)->fetchColumn();
 // معرّفات حقيقية من المدرسة 1
 $s1 = (int) $one('SELECT MIN(id) FROM students WHERE school_id = 1');
 $secret = (string) $one("SELECT full_name FROM students WHERE id = $s1");
-$cls1 = (int) $one('SELECT MIN(class_id) FROM students WHERE school_id = 1');
+$cls1 = (int) $one('SELECT MIN(class_id) FROM enrollments WHERE school_id = 1');
+$enr1 = (int) $one("SELECT MIN(id) FROM enrollments WHERE student_id = $s1");
 $pay1 = (int) $one('SELECT MIN(id) FROM payments WHERE school_id = 1');
 $exp1 = (int) $one('SELECT COALESCE(MIN(id), 0) FROM expenses WHERE school_id = 1');
 $sal1 = (int) $one('SELECT COALESCE(MIN(id), 0) FROM salaries WHERE school_id = 1');
@@ -64,11 +65,11 @@ $sub1 = (int) $one('SELECT MIN(id) FROM subjects WHERE school_id = 1');
 $plan1 = (int) $one('SELECT MIN(id) FROM subject_plans WHERE school_id = 1');
 $att1 = (int) $one('SELECT COALESCE(MIN(id), 0) FROM attendance_students WHERE school_id = 1');
 $year1 = (int) $one('SELECT MIN(id) FROM school_years WHERE school_id = 1');
-$t1 = rawurlencode('الأول');
+$t1 = 1;
 
 echo "== العزل بين المدارس\n";
 $before = $fingerprint(1);
-$f = login($base, 'falah', 'Falah2026xx');
+$f = login($base, 'admin', 'Falah2026xx', 'falah');
 $direct = ["/students/$s1", "/students/$s1/edit", "/students/$s1/statement", "/students/$s1/photo", "/results/transcript/$s1",
     "/attendance/notice/$s1", "/api/students/$s1/paid", "/payments/$pay1/edit", "/payments/receipt?ids=$pay1",
     "/expenses/$exp1/receipt", "/salaries/$sal1/receipt"];
@@ -97,7 +98,8 @@ $posts = [
     ["/salaries/$sal1", ['amount' => 1]], ["/salaries/$sal1/delete", []],
     ["/employees/$emp1", ['full_name' => 'HACK']], ["/employees/$emp1/delete", []],
     ["/users/$usr1", ['full_name' => 'HACK', 'role_id' => 1]], ["/users/$usr1/delete", []],
-    ['/results/entry', ['class_id' => $cls1, 'subject_id' => $sub1, 'term' => 'الأول', 'eval' => 'امتحان', 'score' => [$s1 => '0']]],
+    ['/results/entry', ['class_id' => $cls1, 'subject_id' => $sub1, 'term' => '1', 'eval' => 'امتحان', 'score' => [$enr1 => '0']]],
+    ["/students/$s1/archive", []], ["/students/$s1/restore", []], ["/students/$s1/enroll", ['class_id' => $cls1]],
     ['/attendance/roll', ['class_id' => $cls1, 'date' => $today, 'period' => 'اليوم كاملاً', 'status' => [$s1 => 'absent']]],
 ];
 foreach ($posts as [$p, $d]) {
@@ -126,7 +128,7 @@ foreach ([
     $rc->post("/students/$s1/delete", [], 0);
     check($rc->code === 403, "$u لا يحذف تلميذاً");
 }
-$admin1 = login($base, 'najah', 'Madrasa2026x');
+$admin1 = login($base, 'admin', 'Madrasa2026x');
 $admin1->get('/students/export', 0);
 check($admin1->code === 200, 'المدير يصدّر قائمة التلاميذ');
 
@@ -136,7 +138,7 @@ $s2 = (int) $one('SELECT MIN(id) FROM students WHERE school_id = 2');
 try {
     // انتهى منذ 10 أيام ⇒ وضع القراءة
     $pdo->exec("UPDATE schools SET status = 'active', is_exempt = 0, paid_until = NULL, trial_ends = DATE_SUB(CURDATE(), INTERVAL 10 DAY) WHERE id = 2");
-    $ro = login($base, 'falah', 'Falah2026xx');
+    $ro = login($base, 'admin', 'Falah2026xx', 'falah');
     $before2 = $fingerprint(2);   // بعد الدخول (الدخول نفسه يحدّث users.last_login_at)
     foreach (['/', '/students', "/students/$s2", '/results', '/payments', '/payments/unpaid', '/students/export',
                  '/attendance/export', '/results/annual', '/api/students?q=a', "/students/$s2/photo", '/subscription'] as $g) {
@@ -157,7 +159,7 @@ try {
 
     // انتهى منذ 40 يوماً ⇒ قفل تام
     $pdo->exec("UPDATE schools SET trial_ends = DATE_SUB(CURDATE(), INTERVAL 40 DAY) WHERE id = 2");
-    $lk = login($base, 'falah', 'Falah2026xx');
+    $lk = login($base, 'admin', 'Falah2026xx', 'falah');
     foreach (['/', '/students', "/students/$s2", '/students/export', '/api/students?q=a', "/students/$s2/photo"] as $g) {
         $lk->get($g, 0);
         check($lk->code === 403, "مقفل: GET $g = {$lk->code} (المتوقع 403)");

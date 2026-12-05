@@ -18,6 +18,9 @@ final class EmployeeController extends Controller
 {
     public const ROLES = ['teacher', 'admin', 'accountant', 'staff', 'other'];
 
+    /** الحالة المعروضة مشتقة من الأرشفة: active = يعمل، inactive = مؤرشف */
+    public const COLS = "*, CASE WHEN archived_at IS NULL THEN 'active' ELSE 'inactive' END AS status";
+
     public function index(): void
     {
         $status = in_array($this->query('status'), ['active', 'inactive'], true) ? $this->query('status') : '';
@@ -25,14 +28,13 @@ final class EmployeeController extends Controller
         $w = ['school_id = ?'];
         $p = [sid()];
         if ($status) {
-            $w[] = 'status = ?';
-            $p[] = $status;
+            $w[] = $status === 'active' ? 'archived_at IS NULL' : 'archived_at IS NOT NULL';
         }
         if ($role) {
             $w[] = 'role = ?';
             $p[] = $role;
         }
-        $rows = DB::all('SELECT * FROM employees WHERE ' . implode(' AND ', $w) . ' ORDER BY status, full_name', $p);
+        $rows = DB::all('SELECT ' . self::COLS . ' FROM employees WHERE ' . implode(' AND ', $w) . ' ORDER BY archived_at IS NOT NULL, full_name', $p);
         $this->view('employees/index', [
             'pageTitle' => 'الموظفون', 'rows' => $rows, 'status' => $status, 'role' => $role,
             'showSalary' => can([Auth::ADMIN]),
@@ -64,6 +66,9 @@ final class EmployeeController extends Controller
             $d['level'] = null;
             $d['specialty'] = null;
         }
+        // «غير نشط» = مؤرشف (يبقى بسجله ورواتبه، ولا يظهر في الغياب والرواتب الجديدة)
+        $d['archived'] = $d['status'] === 'inactive';
+        unset($d['status']);
         return $d;
     }
 
@@ -71,6 +76,8 @@ final class EmployeeController extends Controller
     {
         $d = $this->validated();
         $d += ['salary_type' => 'monthly', 'salary_amount' => 0];
+        $d['archived_at'] = $d['archived'] ? date('Y-m-d H:i:s') : null;
+        unset($d['archived']);
         $id = DB::insert('employees', $d + ['created_by' => Auth::id()]);
         Audit::log('create', 'employee', $id, ['name' => $d['full_name']]);
         $this->flash('success', 'تمت إضافة الموظف.');
@@ -79,9 +86,15 @@ final class EmployeeController extends Controller
 
     public function update(int $id): void
     {
-        DB::find('employees', $id) ?? $this->notFound();
+        $old = DB::find('employees', $id) ?? $this->notFound();
         $d = $this->validated();
+        $d['archived_at'] = $d['archived'] ? ($old['archived_at'] ?: date('Y-m-d H:i:s')) : null;
+        unset($d['archived']);
         DB::update('employees', $d, $id);
+        if ($d['archived_at'] !== null) {
+            // موظف مؤرشف لا يدخل: حسابه (إن كان أستاذاً) يُعطَّل
+            DB::run('UPDATE users SET is_active = 0 WHERE employee_id = ? AND school_id = ?', [$id, sid()]);
+        }
         Audit::log('update', 'employee', $id, ['name' => $d['full_name']]);
         $this->flash('success', 'تم حفظ بيانات الموظف.');
         $this->back('/employees');
@@ -90,14 +103,18 @@ final class EmployeeController extends Controller
     public function destroy(int $id): void
     {
         $e = DB::find('employees', $id) ?? $this->notFound();
-        if ((int) DB::value('SELECT COUNT(*) FROM salaries WHERE employee_id = ? AND school_id = ?', [$id, sid()]) > 0) {
-            $this->flash('warning', 'لهذا الموظف رواتب مسجلة؛ غيّر حالته إلى «غير نشط» بدلاً من الحذف.');
+        // حذف نهائي: بعد الأرشفة بالمدة المحددة في الإعدادات، ولمن لا رواتب له (القاعدة تمنع ذلك أيضاً)
+        $days = \App\Models\Student::purgeAfterDays();
+        if (empty($e['archived_at']) || strtotime((string) $e['archived_at'] . " +$days days") > time()) {
+            $this->flash('warning', 'الحذف النهائي متاح فقط للموظف المؤرشف منذ ' . $days . ' يوماً على الأقل. اجعل حالته «غير نشط» أولاً.');
             $this->back('/employees');
         }
-        DB::transaction(static function () use ($id) {
-            DB::run('DELETE FROM staff_attendance WHERE employee_id = ? AND school_id = ?', [$id, sid()]);
-            DB::delete('employees', $id);
-        });
+        if ((int) DB::value('SELECT COUNT(*) FROM salaries WHERE employee_id = ? AND school_id = ?', [$id, sid()]) > 0) {
+            $this->flash('warning', 'لهذا الموظف رواتب مسجلة: يبقى مؤرشفاً للحفاظ على السجل المالي.');
+            $this->back('/employees');
+        }
+        // غيابه وإسناداته وحسابه تُحذف معه تلقائياً (ON DELETE CASCADE)
+        DB::delete('employees', $id);
         Audit::log('delete', 'employee', $id, ['name' => $e['full_name']]);
         $this->flash('success', 'تم حذف الموظف.');
         $this->back('/employees');
@@ -109,7 +126,7 @@ final class EmployeeController extends Controller
         Csv::download('employees', ['الرقم', 'الاسم', 'الهاتف', 'الوظيفة', 'المستوى', 'التخصص', 'نوع الراتب', 'الراتب', 'الحالة', 'تاريخ التوظيف'], array_map(
             static fn($e) => [$e['id'], $e['full_name'], $e['phone'], employee_role_label($e['role']), $e['level'], $e['specialty'],
                 $e['salary_type'] === 'hourly' ? 'بالساعة' : 'شهري', $e['salary_amount'], $e['status'] === 'active' ? 'نشط' : 'غير نشط', $e['hire_date']],
-            DB::all('SELECT * FROM employees WHERE school_id = ? ORDER BY full_name', [sid()])
+            DB::all('SELECT ' . self::COLS . ' FROM employees WHERE school_id = ? ORDER BY full_name', [sid()])
         ));
     }
 }

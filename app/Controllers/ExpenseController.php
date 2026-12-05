@@ -11,8 +11,13 @@ use App\Core\DB;
 use App\Core\Paginator;
 use App\Core\Validator;
 
+/**
+ * المصاريف مصنّفة: تصنيفات جاهزة (رواتب، وقود، كهرباء وماء…) ويضيف المستخدم غيرها بكتابة اسم جديد.
+ */
 final class ExpenseController extends Controller
 {
+    private const FROM = 'FROM expenses e LEFT JOIN expense_categories ec ON ec.id = e.category_id';
+
     private function filters(): array
     {
         return [
@@ -28,7 +33,7 @@ final class ExpenseController extends Controller
         $w = ['e.school_id = ?', 'e.date BETWEEN ? AND ?'];
         $p = [sid(), $f['from'], $f['to']];
         if ($f['category'] !== '') {
-            $w[] = 'e.category = ?';
+            $w[] = 'ec.name = ?';
             $p[] = $f['category'];
         }
         if ($f['q'] !== '') {
@@ -42,20 +47,54 @@ final class ExpenseController extends Controller
     {
         $f = $this->filters();
         [$w, $p] = $this->where($f);
-        $pg = new Paginator((int) DB::value("SELECT COUNT(*) FROM expenses e WHERE $w", $p), 30);
+        $from = self::FROM;
+        $pg = new Paginator((int) DB::value("SELECT COUNT(*) $from WHERE $w", $p), 30);
         $this->view('expenses/index', [
             'pageTitle'  => 'المصاريف',
             'f'          => $f,
             'pg'         => $pg,
             'rows'       => DB::all(
-                "SELECT e.*, u.full_name AS recorded_by_name FROM expenses e LEFT JOIN users u ON u.id = e.recorded_by
+                "SELECT e.*, ec.name AS category, u.full_name AS recorded_by_name $from LEFT JOIN users u ON u.id = e.recorded_by
                  WHERE $w ORDER BY e.date DESC, e.id DESC LIMIT ? OFFSET ?",
                 [...$p, $pg->perPage, $pg->offset()]
             ),
-            'total'      => (float) DB::value("SELECT COALESCE(SUM(e.amount),0) FROM expenses e WHERE $w", $p),
-            'byCategory' => DB::all("SELECT COALESCE(e.category,'') AS category, SUM(e.amount) AS total FROM expenses e WHERE $w GROUP BY e.category ORDER BY total DESC", $p),
-            'categories' => array_column(DB::all("SELECT DISTINCT category FROM expenses WHERE school_id = ? AND category IS NOT NULL AND category <> '' ORDER BY category", [sid()]), 'category'),
+            'total'      => (float) DB::value("SELECT COALESCE(SUM(e.amount),0) $from WHERE $w", $p),
+            'byCategory' => DB::all("SELECT COALESCE(ec.name,'') AS category, SUM(e.amount) AS total $from WHERE $w GROUP BY ec.name ORDER BY total DESC", $p),
+            'categories' => array_column(DB::all('SELECT name FROM expense_categories WHERE school_id = ? ORDER BY display_order, name', [sid()]), 'name'),
+            'catRows'    => DB::all('SELECT ec.id, ec.name, (SELECT COUNT(*) FROM expenses x WHERE x.category_id = ec.id) AS used
+                                     FROM expense_categories ec WHERE ec.school_id = ? ORDER BY ec.display_order, ec.name', [sid()]),
         ]);
+    }
+
+    /** إضافة تصنيف مصاريف إلى القائمة الجاهزة */
+    public function addCategory(): void
+    {
+        $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($_POST['name'] ?? '')));
+        if ($name === '' || mb_strlen($name) > 50) {
+            $this->flash('danger', 'اكتب اسم التصنيف (50 حرفاً على الأكثر).');
+            $this->redirect('/expenses');
+        }
+        $exists = (int) DB::value('SELECT COUNT(*) FROM expense_categories WHERE school_id = ? AND name = ?', [sid(), $name]) > 0;
+        $id = self::categoryId($name);
+        if (!$exists) {
+            Audit::log('create', 'expense', $id, ['category' => $name]);
+        }
+        $this->flash($exists ? 'info' : 'success', $exists ? "التصنيف «{$name}» موجود." : "أُضيف التصنيف «{$name}».");
+        $this->redirect('/expenses');
+    }
+
+    /** حذف تصنيف غير مستعمل */
+    public function deleteCategory(int $id): void
+    {
+        $c = DB::one('SELECT * FROM expense_categories WHERE id = ? AND school_id = ?', [$id, sid()]) ?? $this->notFound();
+        if ((int) DB::value('SELECT COUNT(*) FROM expenses WHERE category_id = ? AND school_id = ?', [$id, sid()]) > 0) {
+            $this->flash('danger', "التصنيف «{$c['name']}» مستعمل في مصاريف مسجّلة ولا يُحذف.");
+            $this->redirect('/expenses');
+        }
+        DB::run('DELETE FROM expense_categories WHERE id = ? AND school_id = ?', [$id, sid()]);
+        Audit::log('delete', 'expense', $id, ['category' => $c['name']]);
+        $this->flash('success', "حُذف التصنيف «{$c['name']}».");
+        $this->redirect('/expenses');
     }
 
     private function validated(): array
@@ -70,14 +109,24 @@ final class ExpenseController extends Controller
             $this->flash('danger', implode("\n", $err));
             $this->back('/expenses');
         }
+        $d['category_id'] = self::categoryId((string) $d['category']);
+        unset($d['category']);
         return $d;
+    }
+
+    /** معرّف التصنيف بالاسم، ويُنشأ إن كان جديداً */
+    public static function categoryId(string $name): int
+    {
+        $name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name)), 0, 50);
+        DB::run('INSERT IGNORE INTO expense_categories (school_id, name, display_order) VALUES (?, ?, 99)', [sid(), $name]);
+        return (int) DB::value('SELECT id FROM expense_categories WHERE school_id = ? AND name = ?', [sid(), $name]);
     }
 
     public function store(): void
     {
         $d = $this->validated();
         $id = DB::insert('expenses', $d + ['recorded_by' => Auth::id()]);
-        Audit::log('create', 'expense', $id, ['amount' => $d['amount'], 'category' => $d['category']]);
+        Audit::log('create', 'expense', $id, ['amount' => $d['amount'], 'category' => $d['category_id']]);
         $this->flash('success', 'تم تسجيل المصروف.');
         $this->back('/expenses');
     }
@@ -96,14 +145,14 @@ final class ExpenseController extends Controller
     {
         $old = DB::find('expenses', $id) ?? $this->notFound();
         DB::delete('expenses', $id);
-        Audit::log('delete', 'expense', $id, ['amount' => $old['amount'], 'category' => $old['category']]);
+        Audit::log('delete', 'expense', $id, ['amount' => $old['amount'], 'category' => $old['category_id']]);
         $this->flash('success', 'تم حذف المصروف.');
         $this->back('/expenses');
     }
 
     public function receipt(int $id): void
     {
-        $e = DB::one('SELECT e.*, u.full_name AS recorded_by_name FROM expenses e LEFT JOIN users u ON u.id = e.recorded_by WHERE e.id = ? AND e.school_id = ?', [$id, sid()]) ?? $this->notFound();
+        $e = DB::one('SELECT e.*, ec.name AS category, u.full_name AS recorded_by_name ' . self::FROM . ' LEFT JOIN users u ON u.id = e.recorded_by WHERE e.id = ? AND e.school_id = ?', [$id, sid()]) ?? $this->notFound();
         $this->view('receipts/receipt', [
             'pageTitle' => 'وصل مصروف', 'type' => 'expense', 'auto' => false,
             'number' => 'E-' . str_pad((string) $e['id'], 6, '0', STR_PAD_LEFT),
@@ -120,7 +169,7 @@ final class ExpenseController extends Controller
         Audit::log('export', 'expense');
         Csv::download('expenses', ['الرقم', 'التاريخ', 'التصنيف', 'المبلغ', 'ملاحظات'], array_map(
             static fn($r) => [$r['id'], $r['date'], $r['category'], $r['amount'], $r['note']],
-            DB::all("SELECT * FROM expenses e WHERE $w ORDER BY e.date DESC", $p)
+            DB::all('SELECT e.*, ec.name AS category ' . self::FROM . " WHERE $w ORDER BY e.date DESC", $p)
         ));
     }
 }

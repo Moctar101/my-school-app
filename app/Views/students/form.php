@@ -60,28 +60,39 @@ $action = $editing ? url('/students/' . $s['id']) : url('/students');
           <?php endforeach; ?>
         </select>
       </div>
-      <div class="col-md-6">
-        <span class="form-label d-block">الحالة</span>
-        <div class="seg">
-          <input type="radio" class="btn-check" name="status" id="st-a" value="active"<?= checked($v('status') !== 'inactive') ?>>
-          <label class="btn" for="st-a">نشط</label>
-          <input type="radio" class="btn-check" name="status" id="st-i" value="inactive"<?= checked($v('status') === 'inactive') ?>>
-          <label class="btn" for="st-i">غير نشط (منقطع/منقول)</label>
-        </div>
-      </div>
     </div>
+    <?php if ($editing && !empty($s['year_name'])): ?><div class="form-text mt-2">تسجيل سنة <?= e($s['year_name']) ?>. للانتقال إلى سنة أخرى استعمل «ترحيل» من صفحة الأقسام.</div><?php endif; ?>
   </fieldset>
 
   <fieldset>
-    <legend>الوكيل (ولي الأمر)</legend>
-    <div class="row g-3">
-      <div class="col-md-6">
-        <label class="form-label" for="guardian_name">اسم الوكيل</label>
-        <input class="form-control" id="guardian_name" name="guardian_name" maxlength="150" value="<?= e($v('guardian_name')) ?>">
+    <legend>أولياء الأمر</legend>
+    <?php foreach ([1 => '', 2 => '2'] as $n => $k): ?>
+    <div class="row g-3<?= $n === 2 ? ' mt-1' : '' ?>">
+      <div class="col-12"><b class="small text-muted">ولي الأمر <?= $n === 1 ? 'الأول' : 'الثاني (اختياري)' ?></b></div>
+      <div class="col-md-5">
+        <label class="form-label" for="guardian<?= $k ?>_name">الاسم</label>
+        <input class="form-control" id="guardian<?= $k ?>_name" name="guardian<?= $k ?>_name" maxlength="150" value="<?= e($v("guardian{$k}_name")) ?>">
       </div>
-      <div class="col-md-6">
-        <label class="form-label" for="guardian_phone">هاتف الوكيل</label>
-        <input type="tel" class="form-control num" id="guardian_phone" name="guardian_phone" inputmode="tel" maxlength="13" dir="ltr" placeholder="4XXXXXXX" value="<?= e($v('guardian_phone')) ?>">
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="guardian<?= $k ?>_relation">الصلة</label>
+        <select class="form-select" id="guardian<?= $k ?>_relation" name="guardian<?= $k ?>_relation">
+          <option value="">—</option>
+          <?php foreach (\App\Models\Student::RELATIONS as $rk => $rl): ?><option value="<?= e($rk) ?>"<?= selected($rk, $v("guardian{$k}_relation")) ?>><?= e($rl) ?></option><?php endforeach; ?>
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="guardian<?= $k ?>_phone">الهاتف</label>
+        <input type="tel" class="form-control num" id="guardian<?= $k ?>_phone" name="guardian<?= $k ?>_phone" inputmode="tel" maxlength="13" dir="ltr" placeholder="4XXXXXXX" value="<?= e($v("guardian{$k}_phone")) ?>">
+      </div>
+    </div>
+    <?php endforeach; ?>
+    <div class="mt-3">
+      <span class="form-label d-block">الولي الأساسي (لرسائل واتساب والإشعارات)</span>
+      <div class="seg" role="radiogroup" aria-label="الولي الأساسي">
+        <input type="radio" class="btn-check" name="primary_guardian" id="pg1" value="1"<?= checked((int) $v('primary_guardian') !== 2) ?>>
+        <label class="btn" for="pg1">الأول</label>
+        <input type="radio" class="btn-check" name="primary_guardian" id="pg2" value="2"<?= checked((int) $v('primary_guardian') === 2) ?>>
+        <label class="btn" for="pg2">الثاني</label>
       </div>
     </div>
   </fieldset>
@@ -115,7 +126,7 @@ $action = $editing ? url('/students/' . $s['id']) : url('/students');
       </div>
       <div>
         <input type="file" class="form-control" name="photo" accept="image/jpeg,image/png,image/webp" data-preview="photoPreview" aria-label="صورة التلميذ">
-        <div class="form-text">JPG أو PNG أو WEBP، حتى 4 ميغابايت و4000×4000 بكسل. تُصغَّر تلقائياً.</div>
+        <div class="form-text">صورة من الهاتف مباشرة: تُصغَّر تلقائياً قبل الرفع (JPG أو PNG أو WEBP).</div>
         <?php if ($editing && !empty($s['photo'])): ?>
           <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="remove_photo" value="1" id="rmp"><label class="form-check-label" for="rmp">حذف الصورة الحالية</label></div>
         <?php endif; ?>

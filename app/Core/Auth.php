@@ -8,13 +8,17 @@ namespace App\Core;
  *  - حماية من التخمين (5 محاولات فاشلة للحساب أو 20 من نفس العنوان خلال 15 دقيقة)
  *  - تجديد معرف الجلسة عند الدخول، انتهاء الجلسة بعد الخمول، ربطها بالمتصفح
  *  - إعادة تحميل المستخدم من القاعدة في كل طلب (التعطيل وتغيير الدور يسريان فوراً)
- * الأدوار: 1 مدير مدرسة، 2 مراقب، 3 محاسب، 9 مالك المنصة.
+ * الأدوار: 1 مدير مدرسة، 2 مراقب، 3 محاسب، 4 أستاذ، 9 مالك المنصة.
+ *
+ * الدخول = رمز المدرسة + اسم المستخدم + كلمة المرور (اسم المستخدم فريد داخل المدرسة فقط).
+ * مالك المنصة يدخل برمز مدرسة فارغ.
  */
 final class Auth
 {
     public const ADMIN = 1;
     public const OBSERVER = 2;
     public const ACCOUNTANT = 3;
+    public const TEACHER = 4;
     public const OWNER = 9;
 
     private const MAX_USER_FAILS = 5;
@@ -26,26 +30,28 @@ final class Auth
     private static bool $loaded = false;
 
     /** @return array{ok:bool,message?:string} */
-    public static function attempt(string $username, string $password): array
+    public static function attempt(string $code, string $username, string $password): array
     {
+        $code = mb_strtolower(mb_substr(trim($code), 0, 20));
         $username = mb_substr(trim($username), 0, 100);
+        $key = self::attemptKey($code, $username);
         $ip = client_ip();
-        if (self::tooManyAttempts($username, $ip)) {
-            Audit::log('login_blocked', 'user', null, ['username' => $username]);
+        if (self::tooManyAttempts($key, $ip)) {
+            Audit::log('login_blocked', 'user', null, ['username' => $key]);
             return ['ok' => false, 'message' => 'محاولات كثيرة غير ناجحة. أعد المحاولة بعد ' . self::WINDOW_MINUTES . ' دقيقة.'];
         }
 
-        $row = DB::one('SELECT * FROM users WHERE username = ? LIMIT 1', [$username]);
+        $row = self::lookup($code, $username);
         // نتحقق دائماً من بصمة حتى لو لم يوجد الحساب، حتى لا يكشف زمن الاستجابة وجوده
         $valid = password_verify($password, $row['password_hash'] ?? self::DUMMY_HASH) && $row !== null;
         $active = $row !== null && (int) ($row['is_active'] ?? 1) === 1;
 
-        self::recordAttempt($username, $ip, $valid && $active);
+        self::recordAttempt($key, $ip, $valid && $active);
 
         if (!$valid) {
             usleep(random_int(200000, 500000));
-            Audit::log('login_failed', 'user', $row ? (int) $row['id'] : null, ['username' => $username], $row['school_id'] ?? null);
-            return ['ok' => false, 'message' => 'اسم المستخدم أو كلمة المرور غير صحيحة.'];
+            Audit::log('login_failed', 'user', $row ? (int) $row['id'] : null, ['username' => $key], $row['school_id'] ?? null);
+            return ['ok' => false, 'message' => 'رمز المدرسة أو اسم المستخدم أو كلمة المرور غير صحيحة.'];
         }
         if (!$active) {
             return ['ok' => false, 'message' => 'هذا الحساب معطّل. تواصل مع مدير المدرسة.'];
@@ -69,6 +75,20 @@ final class Auth
             DB::run('DELETE FROM login_attempts WHERE attempted_at < ?', [date('Y-m-d H:i:s', time() - 86400 * 30)]);
         }
         return ['ok' => true];
+    }
+
+    /** الحساب برمز المدرسة واسم المستخدم (رمز فارغ = مالك المنصة) */
+    public static function lookup(string $code, string $username): ?array
+    {
+        if ($code === '') {
+            return DB::one('SELECT * FROM users WHERE school_id IS NULL AND username = ? AND role_id = ? LIMIT 1', [$username, self::OWNER]);
+        }
+        return DB::one('SELECT u.* FROM users u JOIN schools sc ON sc.id = u.school_id WHERE sc.code = ? AND u.username = ? LIMIT 1', [$code, $username]);
+    }
+
+    public static function attemptKey(string $code, string $username): string
+    {
+        return mb_substr(($code === '' ? '' : $code . '/') . $username, 0, 130);
     }
 
     public static function tooManyAttempts(string $username, string $ip): bool
@@ -110,7 +130,7 @@ final class Auth
             Session::flash('warning', 'انتهت الجلسة لأسباب أمنية. سجّل الدخول من جديد.');
             return null;
         }
-        $row = DB::one('SELECT id, username, full_name, role_id, school_id, is_active, is_tester FROM users WHERE id = ?', [(int) $s['id']]);
+        $row = DB::one('SELECT id, username, full_name, role_id, school_id, employee_id, is_active, is_tester FROM users WHERE id = ?', [(int) $s['id']]);
         if (!$row || (int) $row['is_active'] !== 1) {
             self::logout();
             return null;
@@ -119,6 +139,7 @@ final class Auth
         $row['id'] = (int) $row['id'];
         $row['role_id'] = (int) $row['role_id'];
         $row['school_id'] = $row['school_id'] === null ? null : (int) $row['school_id'];
+        $row['employee_id'] = $row['employee_id'] === null ? null : (int) $row['employee_id'];
         self::$user = $row;
         return $row;
     }

@@ -1,7 +1,9 @@
 <?php $labels = ['active' => 'مفعّلة', 'pending' => 'قيد المراجعة', 'suspended' => 'موقوفة', 'readonly' => 'منتهية (قراءة فقط)', 'expired' => 'منتهية']; ?>
 <div class="page-head">
   <div><h1>المدارس</h1><p><?= count($rows) ?> مدرسة</p></div>
-  <div class="page-actions"><a class="btn btn-outline-secondary" href="<?= e(url('/platform/schools', ['q' => $q, 'state' => $state, 'export' => 1])) ?>"><i class="bi bi-filetype-csv"></i> تصدير</a></div>
+  <div class="page-actions">
+    <form method="post" action="<?= e(url('/platform/demo')) ?>"><?= csrf_field() ?><button class="btn btn-outline-primary" title="مدرسة بيانات وهمية للتجربة والعروض"><i class="bi bi-easel"></i> مدرسة العرض</button></form>
+    <a class="btn btn-outline-secondary" href="<?= e(url('/platform/schools', ['q' => $q, 'state' => $state, 'export' => 1])) ?>"><i class="bi bi-filetype-csv"></i> تصدير</a></div>
 </div>
 <form class="filters" method="get" action="<?= e(url('/platform/schools')) ?>">
   <div class="filter-search"><i class="bi bi-search"></i><input type="search" name="q" value="<?= e($q) ?>" class="form-control" placeholder="اسم المدرسة أو المدينة أو الهاتف" aria-label="بحث"></div>

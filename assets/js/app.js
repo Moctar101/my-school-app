@@ -153,15 +153,86 @@
     requestAnimationFrame(function () { m.firstElementChild.style.width = v + '%'; });
   });
 
-  $$('input[type=file][data-preview]').forEach(function (inp) {
+  // ---------------- الصور: تصغير في المتصفح قبل الرفع ----------------
+  // صورة الهاتف (4000×3000، 4-8 م.ب) تُصغَّر إلى 1600 بكسل للضلع الأطول بصيغة JPEG جودة 0.85،
+  // فيصبح الرفع سريعاً على شبكة ضعيفة ولا تُرفض الصورة. فحص الخادم يبقى للحماية فقط.
+  var IMG_MAX = 1600, IMG_Q = 0.85;
+  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' م.ب' : Math.round(n / 1024) + ' ك.ب'; }
+  function loadImage(file) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function () { return createImageBitmap(file); });
+    }
+    return new Promise(function (ok, fail) {
+      var im = new Image();
+      im.onload = function () { ok(im); };
+      im.onerror = fail;
+      im.src = URL.createObjectURL(file);
+    });
+  }
+  function shrinkImage(file, keepPng) {
+    return loadImage(file).then(function (src) {
+      var w = src.width, h = src.height, png = keepPng && file.type === 'image/png';
+      var scale = Math.min(1, IMG_MAX / Math.max(w, h));
+      if (scale === 1 && (file.type === 'image/jpeg' || png) && file.size <= 1.5 * 1048576) return null;   // صغيرة أصلاً
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * scale));
+      c.height = Math.max(1, Math.round(h * scale));
+      var ctx = c.getContext('2d');
+      if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }   // خلفية بيضاء بدل الشفافية
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(src, 0, 0, c.width, c.height);
+      if (src.close) src.close();
+      return new Promise(function (ok) {
+        c.toBlob(function (blob) {
+          if (!blob) return ok(null);
+          var name = file.name.replace(/\.[^.]+$/, '') + (png ? '.png' : '.jpg');
+          ok({ file: new File([blob], name, { type: blob.type }), w: c.width, h: c.height, from: [w, h] });
+        }, png ? 'image/png' : 'image/jpeg', IMG_Q);
+      });
+    });
+  }
+  $$('input[type=file][accept*="image"]').forEach(function (inp) {
+    var note = document.createElement('div');
+    note.className = 'form-text img-note';
+    note.setAttribute('aria-live', 'polite');
+    inp.insertAdjacentElement('afterend', note);
     inp.addEventListener('change', function () {
-      var box = document.getElementById(inp.dataset.preview);
-      if (!box || !inp.files || !inp.files[0]) return;
-      var img = new Image();
-      img.alt = '';
-      img.src = URL.createObjectURL(inp.files[0]);
-      box.textContent = '';
-      box.appendChild(img);
+      var file = inp.files && inp.files[0];
+      var box = inp.dataset.preview ? document.getElementById(inp.dataset.preview) : null;
+      var buttons = inp.form ? $$('button[type=submit], button:not([type])', inp.form) : [];
+      function show(f) {
+        if (!box) return;
+        var img = new Image();
+        img.alt = '';
+        img.src = URL.createObjectURL(f);
+        box.textContent = '';
+        box.appendChild(img);
+      }
+      note.textContent = '';
+      if (!file || !/^image\//.test(file.type)) return;
+      inp.setAttribute('data-busy', '1');
+      buttons.forEach(function (b) { b.disabled = true; });   // لا إرسال قبل انتهاء التصغير
+      note.textContent = 'جارٍ تجهيز الصورة…';
+      shrinkImage(file, inp.hasAttribute('data-keep-png')).then(function (r) {
+        note.textContent = '';
+        if (r) {
+          try {
+            var dt = new DataTransfer();
+            dt.items.add(r.file);
+            inp.files = dt.files;
+            var dim = function (a, b) { var x = document.createElement('bdi'); x.dir = 'ltr'; x.textContent = a + '×' + b; return x; };
+            note.append('صُغّرت الصورة إلى ', dim(r.w, r.h), ' (كانت ', dim(r.from[0], r.from[1]),
+              ')، والحجم من ' + kb(file.size) + ' إلى ' + kb(r.file.size) + '.');
+          } catch (e) { /* متصفح قديم: تُرفع الصورة الأصلية ويتولاها الخادم */ }
+        }
+        show(inp.files[0]);
+      }).catch(function () {
+        note.textContent = 'تعذّر قراءة الصورة في المتصفح؛ ستُرفع كما هي.';
+        show(file);
+      }).then(function () {
+        inp.removeAttribute('data-busy');
+        buttons.forEach(function (b) { b.disabled = false; });
+      });
     });
   });
 
@@ -249,29 +320,131 @@
     sync();
   });
 
-  // ---------------- إدخال الدرجات ----------------
+  // ---------------- إدخال الدرجات: جدول المادة كاملة ----------------
+  // Enter/الأسهم للتنقل، لصق عمود (أو جدول) من Excel، معدل المادة الحي، ومسودة في المتصفح
   $$('form[data-grades]').forEach(function (form) {
     var inputs = $$('.grade-input', form);
     if (!inputs.length) return;
+    var rows = $$('tr[data-row]', form).map(function (tr) { return $$('.grade-input', tr); });
+    var fields = $$('.grade-input, .grade-note', form);
     var counter = form.querySelector('[data-filled-count]');
+    var state = form.querySelector('[data-draft-state]');
+    var key = form.dataset.draftKey;
+    var weight = Number(form.dataset.weight || 2);
+    var dirty = false, timer = null;
+    var store = null;
+    try { store = window.localStorage; store.setItem('__t', '1'); store.removeItem('__t'); } catch (err) { store = null; }
+
+    var norm = function (v) { return String(v).replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 0x0660; }).replace(',', '.').replace(/\s+/g, ''); };
     var check = function (inp) {
-      var v = inp.value.replace(',', '.').trim();
+      var v = norm(inp.value);
       var bad = v !== '' && (isNaN(v) || Number(v) < 0 || Number(v) > Number(inp.dataset.max));
       inp.classList.toggle('is-invalid', bad);
       return !bad;
     };
     var count = function () { if (counter) counter.textContent = inputs.filter(function (i) { return i.value.trim() !== ''; }).length; };
-    inputs.forEach(function (inp, idx) {
-      inp.addEventListener('input', function () { check(inp); count(); });
-      inp.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); if (inputs[idx + 1]) { inputs[idx + 1].focus(); inputs[idx + 1].select(); } }
-        if (e.key === 'ArrowUp' && inputs[idx - 1]) { e.preventDefault(); inputs[idx - 1].focus(); inputs[idx - 1].select(); }
+    var avg = function (row) {
+      var cell = row[0] && row[0].closest('tr').querySelector('[data-avg]');
+      if (!cell) return;
+      var val = function (ev) { var i = row.filter(function (x) { return x.dataset.eval === ev; })[0]; var v = i ? norm(i.value) : ''; return v === '' || isNaN(v) ? null : Number(v); };
+      var devs = [val('فرض1'), val('فرض2')].filter(function (v) { return v !== null; });
+      var dev = devs.length ? devs.reduce(function (a, b) { return a + b; }, 0) / devs.length : null;
+      var comp = val('امتحان');
+      var r = dev !== null && comp !== null ? (dev + comp * weight) / (1 + weight) : (comp !== null ? comp : dev);
+      cell.textContent = r === null ? '' : (Math.round(r * 100) / 100).toString();
+    };
+    var snapshot = function () { var o = {}; fields.forEach(function (f) { o[f.name] = f.value; }); return o; };
+    var same = function (o) { return fields.every(function (f) { return !(f.name in o) || o[f.name] === f.value; }); };
+    var saveDraft = function () {
+      if (!store || !key) return;
+      try { store.setItem(key, JSON.stringify({ t: Date.now(), v: snapshot() })); } catch (err) { return; }
+      if (state) state.textContent = '· مسودة محفوظة على هذا الجهاز';
+    };
+    var changed = function (inp) {
+      if (inp.classList.contains('grade-input')) check(inp);
+      dirty = true;
+      clearTimeout(timer);
+      timer = setTimeout(saveDraft, 400);
+    };
+    var refresh = function () { count(); rows.forEach(avg); };
+    var focusCell = function (r, c) {
+      var row = rows[r]; if (!row) return false;
+      var inp = row.filter(function (x) { return Number(x.dataset.col) === c; })[0];
+      if (!inp || inp.disabled) return false;
+      inp.focus(); inp.select(); return true;
+    };
+
+    rows.forEach(function (row, r) {
+      row.forEach(function (inp) {
+        var c = Number(inp.dataset.col);
+        inp.addEventListener('input', function () { changed(inp); count(); avg(row); });
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            // آخر تلميذ في العمود: Enter ينتقل إلى أول العمود التالي
+            if (!focusCell(r + 1, c) && e.key === 'Enter') focusCell(0, c + 1);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault(); focusCell(r - 1, c);
+          }
+        });
+        inp.addEventListener('paste', function (e) {
+          var text = (e.clipboardData || window.clipboardData).getData('text');
+          if (!text || !/[\t\r\n]/.test(text.replace(/[\r\n]+$/, ''))) return; // قيمة واحدة: اللصق العادي
+          e.preventDefault();
+          var lines = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n');
+          lines.forEach(function (line, i) {
+            line.split('\t').forEach(function (v, j) {
+              var row = rows[r + i]; if (!row) return;
+              var t = row.filter(function (x) { return Number(x.dataset.col) === c + j; })[0];
+              if (!t || t.disabled) return;
+              t.value = norm(v);
+              changed(t);
+            });
+          });
+          refresh();
+          var last = Math.min(rows.length - 1, r + lines.length - 1);
+          focusCell(last, c);
+        });
       });
     });
+    $$('.grade-note', form).forEach(function (n) { n.addEventListener('input', function () { changed(n); }); });
+
+    // المسودة: تُعرض إذا اختلفت عن القيم المحفوظة على الخادم، وتُحذف تلقائياً إذا طابقتها (أي بعد حفظ ناجح)
+    var banner = form.querySelector('[data-draft-banner]');
+    if (store && key) {
+      var draft = null;
+      try { draft = JSON.parse(store.getItem(key) || 'null'); } catch (err) { draft = null; }
+      if (draft && draft.v) {
+        if (same(draft.v) || Date.now() - draft.t > 30 * 864e5) {
+          store.removeItem(key);
+        } else if (banner) {
+          var tm = banner.querySelector('[data-draft-time]');
+          if (tm) tm.textContent = new Date(draft.t).toLocaleString('ar-MR-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' });
+          banner.hidden = false;
+          banner.querySelector('[data-draft-restore]').addEventListener('click', function () {
+            fields.forEach(function (f) { if (f.name in draft.v && !f.disabled) { f.value = draft.v[f.name]; if (f.classList.contains('grade-input')) check(f); } });
+            refresh(); dirty = true; banner.hidden = true;
+            if (state) state.textContent = '· مسودة مسترجعة — اضغط حفظ';
+          });
+          banner.querySelector('[data-draft-discard]').addEventListener('click', function () { store.removeItem(key); banner.hidden = true; });
+        }
+      }
+    }
+
     form.addEventListener('submit', function (e) {
       var ok = inputs.every(check);
-      if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); var first = form.querySelector('.is-invalid'); if (first) first.focus(); }
+      if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); var first = form.querySelector('.is-invalid'); if (first) first.focus(); return; }
+      if (navigator.onLine === false) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        saveDraft();
+        if (state) state.textContent = '· لا اتصال: الدرجات محفوظة على هذا الجهاز، أعد الحفظ عند عودة الشبكة';
+        return;
+      }
+      saveDraft(); // تبقى حتى يؤكد الخادم الحفظ (تطابق القيم عند العودة)
+      dirty = false;
     }, true);
+    window.addEventListener('beforeunload', function (e) { if (dirty) { saveDraft(); e.preventDefault(); e.returnValue = ''; } });
+    refresh();
   });
 
   // ---------------- نموذج الدفع ----------------
@@ -407,5 +580,35 @@
         a.textContent = msg; a.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }, true);
+  });
+
+  // ---------------- الاستيراد على دفعات ----------------
+  // كل طلب يعالج 100 سطر (حدود وقت الاستضافة المجانية)، ويتكرر حتى النهاية مع شريط تقدم.
+  $$('form[data-import-run]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = $('button[type=submit]', form), bar = $('progress', form), status = $('[data-import-status]', form);
+      btn.disabled = true;
+      bar.hidden = false;
+      var tries = 0;
+      (function step() {
+        fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+          .then(function (j) {
+            tries = 0;
+            bar.max = j.total; bar.value = j.done;
+            status.textContent = 'تمت معالجة ' + fmt(j.done) + ' من ' + fmt(j.total) + ' — أُضيف ' + fmt(j.inserted) + '.';
+            if (j.finished) { window.location.href = j.url; } else { step(); }
+          })
+          .catch(function (err) {
+            // انقطاع مؤقت: إعادة المحاولة 3 مرات ثم يبقى زر «متابعة» (التقدم محفوظ على الخادم)
+            if (++tries <= 3 && !/اربط/.test(String(err.message))) { setTimeout(step, 1500 * tries); return; }
+            status.textContent = 'توقف الاستيراد: ' + err.message + '. اضغط «متابعة» لإكماله من حيث توقف.';
+            btn.disabled = false;
+            btn.lastChild.textContent = ' متابعة الاستيراد';
+          });
+      })();
+    });
   });
 })();

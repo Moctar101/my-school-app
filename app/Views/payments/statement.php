@@ -9,7 +9,7 @@ $badge = ['paid' => 'ok', 'exempt' => 'muted', 'partial' => 'warn', 'unpaid' => 
     <tr><th>الاسم الكامل</th><td><?= e($s['full_name']) ?></td><th>الرقم المدرسي</th><td class="num"><?= e($s['school_number']) ?></td></tr>
     <tr><th>القسم</th><td><?= e($s['class_name']) ?></td><th>الرسوم الشهرية</th>
       <td><?= $due === null ? 'غير محددة' : ($due > 0 ? money($due) : 'معفى') ?><?= $s['fee_note'] ? ' (' . e($s['fee_note']) . ')' : '' ?></td></tr>
-    <tr><th>الوكيل</th><td><?= e($s['guardian_name'] ?: '—') ?></td><th>الهاتف</th><td class="num"><?= e($s['guardian_phone'] ?: '—') ?></td></tr>
+    <?php $g = primary_guardian($s); ?><tr><th>ولي الأمر</th><td><?= e($g['name'] ?: '—') ?></td><th>الهاتف</th><td class="num"><?= e($g['phone'] ?: '—') ?></td></tr>
   </table>
 
   <table class="doc-table">

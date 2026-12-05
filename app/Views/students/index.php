@@ -13,6 +13,7 @@ $exportQ = array_filter(['class_id' => $f['class_id'] ?: null, 'status' => $f['s
       <?php if (can([1])): ?>
         <a href="<?= e(url('/students/export', $exportQ)) ?>" class="btn btn-outline-secondary"><i class="bi bi-filetype-csv"></i><span class="d-none d-sm-inline"> تصدير</span></a>
       <?php endif; ?>
+      <a href="<?= e(url('/students/import')) ?>" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-arrow-up"></i><span class="d-none d-sm-inline"> استيراد من Excel</span></a>
       <a href="<?= e(url('/students/create', ['class_id' => $f['class_id'] ?: null])) ?>" class="btn btn-primary"><i class="bi bi-person-plus"></i> إضافة تلميذ</a>
     <?php endif; ?>
   </div>
@@ -21,7 +22,7 @@ $exportQ = array_filter(['class_id' => $f['class_id'] ?: null, 'status' => $f['s
 <form class="filters" method="get" action="<?= e(url('/students')) ?>" role="search">
   <div class="filter-search">
     <i class="bi bi-search" aria-hidden="true"></i>
-    <input type="search" name="q" value="<?= e($f['q']) ?>" class="form-control" placeholder="ابحث بالاسم أو الرقم المدرسي أو الوطني أو هاتف الوكيل" aria-label="بحث">
+    <input type="search" name="q" value="<?= e($f['q']) ?>" class="form-control" placeholder="ابحث بالاسم أو الرقم المدرسي أو الوطني أو هاتف ولي الأمر" aria-label="بحث">
   </div>
   <select name="class_id" class="form-select" data-autosubmit aria-label="القسم">
     <option value="">كل الأقسام</option>
@@ -30,9 +31,8 @@ $exportQ = array_filter(['class_id' => $f['class_id'] ?: null, 'status' => $f['s
     <?php endforeach; ?>
   </select>
   <select name="status" class="form-select" data-autosubmit aria-label="الحالة">
-    <option value="active"<?= selected('active', $f['status']) ?>>النشطون</option>
-    <option value="inactive"<?= selected('inactive', $f['status']) ?>>غير النشطين</option>
-    <option value=""<?= selected('', $f['status']) ?>>الكل</option>
+    <option value="active"<?= selected('active', $f['status']) ?>>المسجلون هذه السنة</option>
+    <option value="archived"<?= selected('archived', $f['status']) ?>>المؤرشفون</option>
   </select>
   <select name="gender" class="form-select" data-autosubmit aria-label="الجنس">
     <option value="">الجنسان</option>
@@ -52,7 +52,7 @@ $exportQ = array_filter(['class_id' => $f['class_id'] ?: null, 'status' => $f['s
 <div class="panel p-0">
   <table class="table table-hover align-middle mb-0 table-cards">
     <thead>
-      <tr><th>التلميذ</th><th>الرقم المدرسي</th><th>القسم</th><th>الوكيل</th><th class="text-end">إجراءات</th></tr>
+      <tr><th>التلميذ</th><th>الرقم المدرسي</th><th>القسم</th><th>ولي الأمر</th><th class="text-end">إجراءات</th></tr>
     </thead>
     <tbody>
     <?php foreach ($students as $s): ?>
@@ -64,14 +64,14 @@ $exportQ = array_filter(['class_id' => $f['class_id'] ?: null, 'status' => $f['s
             <?php else: ?>
               <span class="avatar <?= $s['gender'] === 'female' ? 'f' : '' ?>"><?= e(initials($s['full_name'])) ?></span>
             <?php endif; ?>
-            <span><strong><?= e($s['full_name']) ?></strong><small><?= e(gender_label($s['gender'])) ?><?= $s['status'] !== 'active' ? ' · غير نشط' : '' ?></small></span>
+            <span><strong><?= e($s['full_name']) ?></strong><small><?= e(gender_label($s['gender'])) ?><?= $s['archived_at'] ? ' · مؤرشف' : '' ?></small></span>
           </a>
         </td>
         <td data-label="الرقم المدرسي" class="num"><?= e($s['school_number']) ?></td>
-        <td data-label="القسم"><?= e($s['class_name']) ?></td>
-        <td data-label="الوكيل">
-          <?= e($s['guardian_name'] ?: '—') ?>
-          <?php if ($s['guardian_phone']): ?><a class="d-block small num" href="tel:<?= e($s['guardian_phone']) ?>"><?= e($s['guardian_phone']) ?></a><?php endif; ?>
+        <td data-label="القسم"><?= e($s['class_name'] ?? '—') ?></td>
+        <td data-label="ولي الأمر"><?php $g = primary_guardian($s); ?>
+          <?= e($g['name'] ?: '—') ?>
+          <?php if ($g['phone']): ?><a class="d-block small num" href="tel:<?= e($g['phone']) ?>"><?= e($g['phone']) ?></a><?php endif; ?>
         </td>
         <td class="text-end actions">
           <a class="btn btn-sm btn-light" href="<?= e(url('/students/' . $s['id'])) ?>" title="الملف"><i class="bi bi-person-vcard"></i><span class="d-md-none"> الملف</span></a>

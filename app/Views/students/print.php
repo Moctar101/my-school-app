@@ -4,7 +4,7 @@
       'docSub' => 'السنة الدراسية ' . (App\Models\SchoolYear::current()['name'] ?? '') . ' · ' . count($students) . ' تلميذ · ' . date_ar(today()),
   ]) ?>
   <table class="doc-table">
-    <thead><tr><th>#</th><th>الرقم المدرسي</th><th>الاسم الكامل</th><th>الجنس</th><th>تاريخ الميلاد</th><?php if (!$class): ?><th>القسم</th><?php endif; ?><th>هاتف الوكيل</th></tr></thead>
+    <thead><tr><th>#</th><th>الرقم المدرسي</th><th>الاسم الكامل</th><th>الجنس</th><th>تاريخ الميلاد</th><?php if (!$class): ?><th>القسم</th><?php endif; ?><th>هاتف ولي الأمر</th></tr></thead>
     <tbody>
     <?php foreach ($students as $i => $s): ?>
       <tr>
@@ -14,7 +14,7 @@
         <td><?= e(gender_label($s['gender'])) ?></td>
         <td class="num"><?= e($s['birth_date'] ?: '—') ?></td>
         <?php if (!$class): ?><td><?= e($s['class_name']) ?></td><?php endif; ?>
-        <td class="num"><?= e($s['guardian_phone'] ?: '—') ?></td>
+        <td class="num"><?= e(primary_guardian($s)['phone'] ?: '—') ?></td>
       </tr>
     <?php endforeach; ?>
     </tbody>

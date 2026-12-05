@@ -13,7 +13,7 @@ final class ClassRoom
         $yearId ??= SchoolYear::currentId();
         return DB::all(
             "SELECT c.*, y.name AS year_name,
-                    (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id AND " . ACTIVE_STUDENT . ") AS students_count
+                    (SELECT COUNT(*) FROM enrollments e JOIN students s ON s.id = e.student_id WHERE e.class_id = c.id AND " . ACTIVE_STUDENT . ") AS students_count
              FROM classes c LEFT JOIN school_years y ON y.id = c.school_year_id
              WHERE c.school_year_id = ? AND c.school_id = ? ORDER BY " . Curriculum::orderSql('c.level_code') . ", c.series, c.id",
             [$yearId, sid()]
@@ -24,9 +24,9 @@ final class ClassRoom
     {
         return DB::all(
             "SELECT c.*, y.name AS year_name,
-                    (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id) AS students_count
+                    (SELECT COUNT(*) FROM enrollments e WHERE e.class_id = c.id) AS students_count
              FROM classes c LEFT JOIN school_years y ON y.id = c.school_year_id
-             WHERE c.school_id = ? ORDER BY y.name DESC, " . Curriculum::orderSql('c.level_code') . ", c.series, c.id",
+             WHERE c.school_id = ? ORDER BY y.start_year DESC, " . Curriculum::orderSql('c.level_code') . ", c.series, c.id",
             [sid()]
         );
     }

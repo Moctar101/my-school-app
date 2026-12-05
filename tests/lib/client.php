@@ -25,6 +25,21 @@ final class Client
         return $this->req('POST', $path, $data, $expect);
     }
 
+    /** رفع ملف (multipart) */
+    public function upload(string $path, array $data, string $field, string $file, string $name, int $expect = 302): string
+    {
+        $data['_token'] ??= $this->token();
+        $data[$field] = new CURLFile($file, 'application/octet-stream', $name);
+        return $this->req('POST', $path, $data, $expect, [], true);
+    }
+
+    /** POST يطلب JSON (كما يفعل JavaScript) */
+    public function postJson(string $path, array $data, int $expect = 200): array
+    {
+        $data['_token'] ??= $this->token();
+        return json_decode($this->req('POST', $path, $data, $expect, ['Accept: application/json', 'X-Requested-With: XMLHttpRequest']), true) ?? [];
+    }
+
     public function token(): string
     {
         if (!preg_match('/name="_token" value="([a-f0-9]{64})"/', $this->last, $m)
@@ -39,7 +54,7 @@ final class Client
         return $m[1] ?? '';
     }
 
-    private function req(string $method, string $path, ?array $data, int $expect): string
+    private function req(string $method, string $path, ?array $data, int $expect, array $headers = [], bool $multipart = false): string
     {
         $ch = curl_init($this->base . $path);
         curl_setopt_array($ch, [
@@ -48,7 +63,10 @@ final class Client
         ]);
         if ($method === 'POST') {
             curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data ?? []));
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $multipart ? $data : http_build_query($data ?? []));
+        }
+        if ($headers) {
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         }
         $raw = (string) curl_exec($ch);
         $this->code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);

@@ -19,6 +19,16 @@ if (App\Core\Auth::isOwner() && !App\Core\Tenant::impersonating()) {
         ]],
     ];
 }
+if ((int) (user()['role_id'] ?? 0) === 4) {
+    return [
+        ['group' => null, 'items' => [
+            ['/teacher', 'bi-house-door', 'مساحتي', [4]],
+            ['/teacher/attendance', 'bi-calendar2-check', 'غياب الحصة', [4]],
+            ['/teacher/grades', 'bi-pencil-square', 'الدرجات', [4]],
+            ['/profile', 'bi-person-gear', 'حسابي', [4]],
+        ]],
+    ];
+}
 return [
     ['group' => null, 'items' => [
         ['/', 'bi-house-door', 'الرئيسية', [1, 2, 3]],
@@ -36,7 +46,7 @@ return [
     ]],
     ['group' => 'النتائج', 'items' => [
         ['/results/entry', 'bi-pencil-square', 'إدخال الدرجات', $staff],
-        ['/results', 'bi-award', 'كشوف الفصول', $staff],
+        ['/results', 'bi-award', 'كشوف النتائج', $staff],
         ['/results/annual', 'bi-trophy', 'النتائج السنوية', $staff],
     ]],
     ['group' => 'المالية', 'items' => [
@@ -49,9 +59,11 @@ return [
     ]],
     ['group' => 'الإدارة', 'items' => [
         ['/employees', 'bi-person-badge', 'الموظفون', $staff],
+        ['/teachers', 'bi-easel', 'الأساتذة والإسناد', [1]],
         ['/users', 'bi-shield-lock', 'المستخدمون', [1]],
         ['/settings', 'bi-gear', 'الإعدادات', [1]],
         ['/subscription', 'bi-credit-card', 'الاشتراك', [1]],
         ['/audit', 'bi-activity', 'سجل النشاط', [1]],
+        ['/backup', 'bi-cloud-download', 'النسخة الاحتياطية', [1]],
     ]],
 ];

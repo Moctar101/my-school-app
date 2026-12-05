@@ -13,7 +13,7 @@ final class Router
     public const PUBLIC = 'public';   // متاح للجميع (الدخول، الشعار)
     public const ANY = [Auth::ADMIN, Auth::OBSERVER, Auth::ACCOUNTANT];
     public const OWNER = [Auth::OWNER];
-    public const EVERYONE = [Auth::ADMIN, Auth::OBSERVER, Auth::ACCOUNTANT, Auth::OWNER];
+    public const EVERYONE = [Auth::ADMIN, Auth::OBSERVER, Auth::ACCOUNTANT, Auth::TEACHER, Auth::OWNER];
     /** صفحات متاحة حتى لو كانت المدرسة موقوفة أو منتهية الاشتراك */
     private const STATE_FREE = ['/logout', '/subscription', '/profile', '/profile/password', '/platform/leave'];
 

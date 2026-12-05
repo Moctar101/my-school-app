@@ -64,7 +64,7 @@ final class PlatformController extends Controller
             'pending'   => array_values(array_filter($schools, fn($s) => $s['status'] === 'pending'
                 || ($s['created_at'] ?? '') >= date('Y-m-d', strtotime('-14 days')))),
             'expiring'  => $expiring,
-            'students'  => (int) DB::value("SELECT COUNT(*) FROM students WHERE status <> 'inactive'"),
+            'students'  => (int) DB::value('SELECT COUNT(*) FROM students WHERE archived_at IS NULL'),
             'users'     => (int) DB::value('SELECT COUNT(*) FROM users WHERE school_id IS NOT NULL AND is_active = 1'),
             'revenueYear' => (float) DB::value('SELECT COALESCE(SUM(amount),0) FROM subscriptions WHERE paid_at >= ?', [$yearStart]),
             'revenueMonth' => (float) DB::value('SELECT COALESCE(SUM(amount),0) FROM subscriptions WHERE paid_at >= ?', [date('Y-m-01')]),
@@ -85,7 +85,7 @@ final class PlatformController extends Controller
         $state = (string) $this->query('state', '');
         $rows = DB::all(
             "SELECT s.*,
-                (SELECT COUNT(*) FROM students st WHERE st.school_id = s.id AND st.status <> 'inactive') AS students,
+                (SELECT COUNT(*) FROM students st WHERE st.school_id = s.id AND st.archived_at IS NULL) AS students,
                 (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id) AS users_count,
                 (SELECT MAX(u.last_login_at) FROM users u WHERE u.school_id = s.id) AS last_login
              FROM schools s " . ($q !== '' ? "WHERE s.name LIKE ? ESCAPE '!' OR s.city LIKE ? ESCAPE '!' OR s.phone LIKE ? ESCAPE '!'" : '') . '
@@ -122,15 +122,44 @@ final class PlatformController extends Controller
             'pageTitle' => $s['name'],
             's' => $s, 'state' => $this->state($s), 'daysLeft' => Tenant::daysLeft($s), 'until' => Tenant::validUntil($s),
             'stats' => [
-                'التلاميذ' => $count('students', "AND status <> 'inactive'"), 'الأقسام' => $count('classes'),
-                'الموظفون' => $count('employees'), 'الدفعات' => $count('payments'), 'الدرجات' => $count('Results'),
+                'التلاميذ' => $count('students', 'AND archived_at IS NULL'), 'الأقسام' => $count('classes'),
+                'الموظفون' => $count('employees'), 'الدفعات' => $count('payments'), 'الدرجات' => $count('results'),
                 'سجلات الغياب' => $count('attendance_students'),
             ],
             'users' => DB::all('SELECT id, username, full_name, role_id, is_active, is_tester, last_login_at FROM users WHERE school_id = ? ORDER BY role_id', [$id]),
             'subs' => DB::all('SELECT sb.*, u.full_name AS by_name FROM subscriptions sb LEFT JOIN users u ON u.id = sb.created_by WHERE sb.school_id = ? ORDER BY sb.id DESC', [$id]),
             'activity' => DB::all('SELECT a.*, u.full_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.school_id = ? ORDER BY a.id DESC LIMIT 15', [$id]),
             'trialDays' => (int) Settings::platform('trial_days', 14),
+            'demoPassword' => (int) $s['is_demo'] ? \App\Models\Demo::password() : null,
         ]);
+    }
+
+    /** إنشاء مدرسة العرض (أو فتح الموجودة) */
+    public function createDemo(): void
+    {
+        $existed = \App\Models\Demo::find() !== null;
+        @set_time_limit(60);
+        $id = \App\Models\Demo::create();
+        if (!$existed) {
+            Audit::log('create', 'school', $id, ['demo' => true], $id);
+        }
+        $this->flash('success', $existed ? 'مدرسة العرض موجودة مسبقاً.' : 'أُنشئت مدرسة العرض: 6 أقسام و150 تلميذاً.');
+        $this->redirect('/platform/schools/' . $id);
+    }
+
+    /** إعادة مدرسة العرض إلى حالتها الأولى */
+    public function resetDemo(int $id): void
+    {
+        $s = $this->school($id);
+        if (!(int) $s['is_demo']) {
+            $this->flash('danger', 'إعادة التعيين متاحة لمدرسة العرض فقط.');
+            $this->redirect('/platform/schools/' . $id);
+        }
+        @set_time_limit(60);
+        \App\Models\Demo::reset($id);
+        Audit::log('update', 'school', $id, ['demo_reset' => true], $id);
+        $this->flash('success', 'أُعيدت مدرسة العرض إلى حالتها الأولى.');
+        $this->redirect('/platform/schools/' . $id);
     }
 
     public function updateSchool(int $id): void
@@ -139,14 +168,17 @@ final class PlatformController extends Controller
         [$d, $err] = Validator::make($_POST, [
             'name' => 'required|string|max:150', 'name_fr' => 'nullable|string|max:150', 'city' => 'nullable|string|max:80',
             'phone' => 'nullable|string|max:40', 'email' => 'nullable|string|max:120', 'stage' => 'required|in:primary,secondary,both',
-            'notes' => 'nullable|string|max:2000',
+            'notes' => 'nullable|string|max:2000', 'code' => 'required|school_code',
         ]);
+        if (!$err && (int) DB::value('SELECT COUNT(*) FROM schools WHERE code = ? AND id <> ?', [$d['code'], $id]) > 0) {
+            $err['code'] = 'رمز المدرسة مستعمل لمدرسة أخرى.';
+        }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
             $this->redirect('/platform/schools/' . $id);
         }
-        DB::run('UPDATE schools SET name = ?, name_fr = ?, city = ?, phone = ?, email = ?, stage = ?, notes = ? WHERE id = ?',
-            [$d['name'], $d['name_fr'], $d['city'], $d['phone'], $d['email'], $d['stage'], $d['notes'], $id]);
+        DB::run('UPDATE schools SET code = ?, name = ?, name_fr = ?, city = ?, phone = ?, email = ?, stage = ?, notes = ? WHERE id = ?',
+            [$d['code'], $d['name'], $d['name_fr'], $d['city'], $d['phone'], $d['email'], $d['stage'], $d['notes'], $id]);
         Settings::set('school_name', (string) $d['name'], $id);
         Audit::log('update', 'school', $id, ['name' => $d['name']], $id);
         $this->flash('success', 'تم حفظ بيانات المدرسة.');
@@ -275,7 +307,7 @@ final class PlatformController extends Controller
     public function deleteSchool(int $id): void
     {
         $s = $this->school($id);
-        if ((int) DB::value('SELECT COUNT(*) FROM students WHERE school_id = ?', [$id]) > 0) {
+        if (!(int) $s['is_demo'] && (int) DB::value('SELECT COUNT(*) FROM students WHERE school_id = ?', [$id]) > 0) {
             $this->flash('danger', 'المدرسة تحتوي تلاميذ؛ أوقفها بدلاً من حذفها.');
             $this->redirect('/platform/schools/' . $id);
         }
@@ -284,11 +316,8 @@ final class PlatformController extends Controller
             $this->redirect('/platform/schools/' . $id);
         }
         DB::transaction(static function () use ($id) {
-            foreach (['subject_plans', 'Results', 'grade_log', 'attendance_students', 'staff_attendance', 'payments', 'salaries', 'expenses',
-                         'employees', 'classes', 'subjects', 'school_years', 'settings', 'subscriptions', 'users'] as $t) {
-                DB::run("DELETE FROM `$t` WHERE school_id = ?", [$id]);
-            }
-            DB::run('DELETE FROM schools WHERE id = ?', [$id]);
+            \App\Models\School::wipe($id);
+            DB::run('DELETE FROM schools WHERE id = ?', [$id]);   // الاشتراكات تُحذف معها (ON DELETE CASCADE)
         });
         Audit::log('delete', 'school', $id, ['name' => $s['name']], null);
         $this->flash('success', 'حُذفت المدرسة «' . $s['name'] . '».');

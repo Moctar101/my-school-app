@@ -28,7 +28,7 @@ $fmt = static fn($v) => $v === null ? '—' : num((float) $v, (float) $v == (int
         <td data-label="الوقت" class="num text-nowrap"><?= e($r['created_at']) ?></td>
         <td data-label="التلميذ"><a href="<?= e(url('/results/log', ['student_id' => $r['student_id']])) ?>"><?= e($r['full_name']) ?></a></td>
         <td data-label="المادة"><?= e($r['subject_name'] ?? '—') ?></td>
-        <td data-label="الفصل / التقييم">الفصل <?= e($r['term']) ?> · <?= e(Curriculum::evalLabel($r['exam_type'])) ?></td>
+        <td data-label="الفصل / التقييم">الفصل <?= e(term_label($r['term'])) ?> · <?= e(Curriculum::evalLabel($r['exam_type'])) ?></td>
         <td data-label="القديمة ← الجديدة" class="num"><span class="chip <?= $kind ?>"><?= $fmt($r['old_score']) ?> ← <?= $fmt($r['new_score']) ?></span></td>
         <td data-label="المستخدم"><?= e($r['user_name'] ?? ($r['username'] ?? '—')) ?></td>
       </tr>

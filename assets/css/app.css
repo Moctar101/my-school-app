@@ -385,6 +385,30 @@ thead .sticky-col, tfoot .sticky-col { background: var(--surface-2); }
   .grade-list li { grid-template-columns: 1.6rem 1fr 92px; }
   .grade-note { grid-column: 2 / -1; }
 }
+/* جدول المادة كاملة */
+.grade-table-wrap { overflow-x: auto; }
+.grade-table { width: 100%; border-collapse: collapse; }
+.grade-table th, .grade-table td { padding: .35rem .4rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.grade-table thead th { position: sticky; top: 0; background: var(--surface-2); font-size: .85rem; font-weight: 600; color: var(--muted); text-align: center; z-index: 2; }
+.grade-table .gt-num { width: 2rem; color: var(--muted); font-size: .8rem; text-align: center; }
+.grade-table .gt-name { text-align: start; font-weight: 500; min-width: 7.5rem; }
+.grade-table thead .gt-name { text-align: start; }
+.grade-table .gt-score { width: 76px; }
+.grade-table.is-primary .gt-score { width: 110px; }
+.grade-table .gt-score .grade-input { padding: .35rem .2rem; min-width: 52px; }
+.grade-table .gt-avg { width: 58px; text-align: center; font-weight: 700; color: var(--green); }
+.grade-table .gt-note { width: 28%; }
+.grade-table tbody tr:focus-within { background: var(--gold-soft); }
+.draft-banner { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .6rem 1.1rem; background: var(--gold-soft); border-bottom: 1px solid var(--line); }
+.draft-banner[hidden] { display: none; }
+@media (max-width: 767.98px) {
+  .grade-table .gt-note { display: none; }
+  .grade-table .gt-name { font-size: .9rem; min-width: 6rem; }
+  .grade-table .gt-score { width: 58px; }
+  .grade-table .gt-score .grade-input { font-size: 1rem; min-width: 46px; }
+  .grade-table .gt-avg { width: 44px; font-size: .85rem; }
+  .grade-table th, .grade-table td { padding: .3rem .2rem; }
+}
 .sticky-bar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .8rem 1.1rem; background: var(--surface); border-top: 1px solid var(--line); z-index: 5; }
 @media (max-width: 991.98px) { .sticky-bar { bottom: calc(58px + env(safe-area-inset-bottom)); } }
 
@@ -494,3 +518,33 @@ code { font-size: max(.75rem, .875em); }
   .table-cards a.d-block { min-height: 44px; display: flex !important; align-items: center; }
   .table-cards td .btn + .btn { margin-inline-start: .25rem; }
 }
+
+/* الاستيراد */
+.map-grid { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr; gap: .5rem .9rem; align-items: center; }
+.map-grid .form-label { margin: 0; }
+@media (max-width: 575.98px) { .map-grid { grid-template-columns: 1fr; } }
+progress { height: .7rem; accent-color: var(--green, #1a6b50); }
+.img-note:empty { display: none; }
+
+/* ---------- مساحة الأستاذ ---------- */
+.teacher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .9rem; }
+.teacher-card h2 { display: flex; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+.teacher-subjects { list-style: none; margin: 0; padding: 0; }
+.teacher-subjects li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .55rem 0; border-top: 1px solid var(--line); }
+.absentees ul li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .5rem 0; border-top: 1px solid var(--line); }
+.filters select[name="a"] { flex: 1 1 100%; max-width: none; }
+@media (min-width: 768px) { .filters select[name="a"] { flex: 2 1 320px; } }
+
+/* ---------- لوحة: بنية المدرسة ---------- */
+.counts-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: -.25rem 0 1rem; }
+.counts-strip a { display: flex; align-items: center; gap: .5rem; padding: .65rem .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; min-width: 0; }
+.counts-strip a:hover { border-color: var(--green); }
+.counts-strip i { color: var(--green); font-size: 1.1rem; }
+.counts-strip b { font-size: 1.2rem; }
+.counts-strip span { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 575.98px) { .counts-strip a { flex-direction: column; gap: 0; text-align: center; padding: .5rem .3rem; } .counts-strip i { display: none; } }
+.cat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.cat-list li { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; }
+.cat-list form { display: inline; }
+.backup-counts li { display: flex; justify-content: space-between; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.row-changed td { background: var(--gold-soft); }

@@ -8,7 +8,18 @@ use App\Core\Settings;
 
 final class Result
 {
-    public const TERMS = ['الأول', 'الثاني', 'الثالث'];
+    /** الفصول الدراسية: الرقم المخزن في القاعدة => الاسم المعروض */
+    public const TERMS = [1 => 'الأول', 2 => 'الثاني', 3 => 'الثالث'];
+
+    /** التقييمات: الفرضان والامتحان (الأساسي: امتحان فقط) */
+    public const EVALS = ['فرض1', 'فرض2', 'امتحان'];
+
+    /** رقم فصل صالح من مدخل (1..3) أو null */
+    public static function term($v): ?int
+    {
+        $t = is_numeric($v) ? (int) $v : 0;
+        return isset(self::TERMS[$t]) ? $t : null;
+    }
 
     /** يظهر مكان القرار قبل اكتمال معدلات الفصول الثلاثة */
     public const PENDING = 'لم يكتمل';
@@ -18,7 +29,7 @@ final class Result
      * الأساسي: المادة = درجة واحدة من الدرجة القصوى؛ المعدل = المجموع ÷ مجموع القصوى × السلّم
      * الثانوي: المادة = (معدل الفرضين + الامتحان × الوزن) ÷ (1 + الوزن)؛ المعدل = Σ(مادة × ضارب) ÷ Σ ضوارب
      */
-    public static function classSheet(array $class, string $term): array
+    public static function classSheet(array $class, int $term): array
     {
         $plan = Curriculum::planForClass($class);
         $primary = Curriculum::isPrimary($class['level_code'] ?? null);
@@ -26,15 +37,15 @@ final class Result
         $w = max(0.0, (float) Settings::get('comp_weight', 2));
         $students = Student::byClass((int) $class['id']);
 
-        // الدرجات تُجلب بالتلميذ والسنة (لا بالقسم): تلميذ نُقل من قسم لآخر أثناء السنة يحتفظ بدرجات فصوله السابقة
+        // الدرجات مرتبطة بالتسجيل السنوي: تلميذ نُقل من قسم لآخر أثناء السنة يحتفظ بدرجات فصوله السابقة
         $raw = [];
-        $ids = array_map(static fn($st) => (int) $st['id'], $students);
+        $ids = array_map(static fn($st) => (int) $st['enrollment_id'], $students);
         foreach ($ids ? DB::all(
-            'SELECT student_id, subject_id, exam_type, score FROM Results
-             WHERE student_id IN (' . DB::placeholders($ids) . ') AND academic_year_id = ? AND term = ? AND school_id = ?',
-            [...$ids, (int) $class['school_year_id'], $term, sid()]
+            'SELECT enrollment_id, subject_id, exam_type, score FROM results
+             WHERE enrollment_id IN (' . DB::placeholders($ids) . ') AND term = ? AND school_id = ?',
+            [...$ids, $term, sid()]
         ) : [] as $r) {
-            $raw[(int) $r['student_id']][(int) $r['subject_id']][$r['exam_type']] = (float) $r['score'];
+            $raw[(int) $r['enrollment_id']][(int) $r['subject_id']][$r['exam_type']] = (float) $r['score'];
         }
 
         $sumMax = 0.0;
@@ -46,7 +57,7 @@ final class Result
 
         $rows = [];
         foreach ($students as $st) {
-            $sid = (int) $st['id'];
+            $sid = (int) $st['enrollment_id'];
             $detail = [];
             $total = 0.0;
             $wSum = 0.0;
@@ -104,7 +115,7 @@ final class Result
     public static function annual(array $class): array
     {
         $terms = [];
-        foreach (self::TERMS as $t) {
+        foreach (array_keys(self::TERMS) as $t) {
             $terms[$t] = self::classSheet($class, $t);
         }
         $pass = Curriculum::passMark($class['level_code'] ?? null);
@@ -140,7 +151,7 @@ final class Result
         $weights = self::termWeights();
         $sum = 0.0;
         $wSum = 0.0;
-        foreach (self::TERMS as $t) {
+        foreach (array_keys(self::TERMS) as $t) {
             if (!isset($termAvgs[$t]) || $termAvgs[$t] === null) {
                 return null;
             }
@@ -154,11 +165,11 @@ final class Result
     public static function termWeights(): array
     {
         $w = [];
-        foreach (self::TERMS as $i => $t) {
-            $v = Settings::get('term_w' . ($i + 1), '1');
+        foreach (array_keys(self::TERMS) as $t) {
+            $v = Settings::get('term_w' . $t, '1');
             $w[$t] = is_numeric($v) ? max(0.0, (float) $v) : 1.0;
         }
-        return array_sum($w) > 0 ? $w : array_fill_keys(self::TERMS, 1.0);
+        return array_sum($w) > 0 ? $w : array_fill_keys(array_keys(self::TERMS), 1.0);
     }
 
     /** وصف قاعدة المعدل السنوي للعرض */
@@ -200,6 +211,9 @@ final class Result
         }
         return [$avgs, $incomplete];
     }
+
+    /** القرار المخزن في التسجيل (pass/repeat) => النص المعروض */
+    public const DECISIONS = ['pass' => 'ينتقل', 'repeat' => 'يعيد'];
 
     /** ينتقل / يعيد، أو null إن لم يكتمل المعدل السنوي */
     public static function decision(?float $annual, float $pass): ?string

@@ -11,11 +11,13 @@ namespace App\Core;
 final class Validator
 {
     private const LABELS = [
-        'full_name' => 'الاسم الكامل', 'username' => 'اسم المستخدم', 'password' => 'كلمة المرور',
+        'full_name' => 'الاسم الكامل', 'school_code' => 'رمز المدرسة', 'username' => 'اسم المستخدم', 'password' => 'كلمة المرور',
         'amount' => 'المبلغ', 'date' => 'التاريخ', 'category' => 'التصنيف', 'note' => 'الملاحظات',
         'national_id' => 'الرقم الوطني', 'school_number' => 'الرقم المدرسي', 'class_id' => 'القسم',
-        'gender' => 'الجنس', 'birth_date' => 'تاريخ الميلاد', 'guardian_name' => 'اسم الوكيل',
-        'guardian_phone' => 'هاتف الوكيل', 'phone' => 'الهاتف', 'role' => 'الوظيفة', 'name' => 'الاسم',
+        'gender' => 'الجنس', 'birth_date' => 'تاريخ الميلاد', 'guardian_name' => 'اسم ولي الأمر',
+        'guardian_phone' => 'هاتف ولي الأمر', 'guardian2_name' => 'اسم ولي الأمر الثاني', 'guardian2_phone' => 'هاتف ولي الأمر الثاني',
+        'guardian_relation' => 'صلة ولي الأمر', 'guardian2_relation' => 'صلة ولي الأمر الثاني', 'primary_guardian' => 'ولي الأمر الأساسي',
+        'purge_after_days' => 'مدة الأرشفة قبل الحذف النهائي', 'phone' => 'الهاتف', 'role' => 'الوظيفة', 'name' => 'الاسم',
         'salary_type' => 'نوع الراتب', 'salary_amount' => 'قيمة الراتب', 'employee_id' => 'الموظف',
         'hire_date' => 'تاريخ التوظيف', 'status' => 'الحالة', 'role_id' => 'الدور', 'student_id' => 'التلميذ',
         'paid_at' => 'تاريخ الدفع', 'monthly_fee' => 'الرسوم الشهرية', 'months' => 'الأشهر',
@@ -112,6 +114,12 @@ final class Validator
                     case 'username':
                         if (!preg_match('/^[A-Za-z0-9_.\-]{3,50}$/', (string) $value)) {
                             $err = 'اسم المستخدم: من 3 إلى 50 حرفاً لاتينياً أو رقماً أو (_ . -).';
+                        }
+                        break;
+                    case 'school_code':
+                        $value = mb_strtolower(trim((string) $value));
+                        if (!preg_match('/^[a-z0-9](?:[a-z0-9-]{1,18})[a-z0-9]$/', $value)) {
+                            $err = 'رمز المدرسة: من 3 إلى 20 حرفاً لاتينياً صغيراً أو رقماً أو (-).';
                         }
                         break;
                     case 'array':
