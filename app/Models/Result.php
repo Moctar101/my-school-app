@@ -10,6 +10,9 @@ final class Result
 {
     public const TERMS = ['الأول', 'الثاني', 'الثالث'];
 
+    /** يظهر مكان القرار قبل اكتمال معدلات الفصول الثلاثة */
+    public const PENDING = 'لم يكتمل';
+
     /**
      * كشف قسم كامل لفصل: لكل تلميذ تفاصيل كل مادة والمعدل والرتبة.
      * الأساسي: المادة = درجة واحدة من الدرجة القصوى؛ المعدل = المجموع ÷ مجموع القصوى × السلّم
@@ -104,6 +107,7 @@ final class Result
         $pass = Curriculum::passMark($class['level_code'] ?? null);
         $primary = Curriculum::isPrimary($class['level_code'] ?? null);
         $rows = [];
+        // لا معدل سنوي ولا قرار ولا رتبة سنوية إلا باكتمال معدلات الفصول الثلاثة (كل المراحل)
         foreach (Student::byClass((int) $class['id']) as $st) {
             $sid = (int) $st['id'];
             $avgs = [];
@@ -114,15 +118,34 @@ final class Result
                     }
                 }
             }
-            $vals = array_filter($avgs, static fn($a) => $a !== null);
-            // الأساسي: لا معدل سنوي إلا باكتمال الفصول الثلاثة
-            $complete = !$primary || count($vals) === count(self::TERMS);
-            $annual = ($vals && $complete) ? round(array_sum($vals) / count($vals), 2) : null;
-            $rows[] = ['student' => $st, 'terms' => $avgs, 'avg' => $annual,
-                'decision' => $annual === null ? null : ($annual >= $pass ? 'ينتقل' : 'يعيد')];
+            $annual = self::annualAverage($avgs);
+            $rows[] = ['student' => $st, 'terms' => $avgs, 'avg' => $annual, 'complete' => $annual !== null,
+                'decision' => self::decision($annual, $pass)];
         }
         self::rank($rows);
         return ['rows' => $rows, 'pass' => $pass, 'scale' => Curriculum::scale($class['level_code'] ?? null), 'primary' => $primary];
+    }
+
+    /**
+     * المعدل السنوي من معدلات الفصول [term => avg|null].
+     * null ما لم تكتمل معدلات الفصول الثلاثة كلها: لا يُبنى قرار ولا ترحيل على بيانات ناقصة.
+     */
+    public static function annualAverage(array $termAvgs): ?float
+    {
+        $vals = [];
+        foreach (self::TERMS as $t) {
+            if (!isset($termAvgs[$t]) || $termAvgs[$t] === null) {
+                return null;
+            }
+            $vals[] = (float) $termAvgs[$t];
+        }
+        return round(array_sum($vals) / count($vals), 2);
+    }
+
+    /** ينتقل / يعيد، أو null إن لم يكتمل المعدل السنوي */
+    public static function decision(?float $annual, float $pass): ?string
+    {
+        return $annual === null ? null : ($annual >= $pass ? 'ينتقل' : 'يعيد');
     }
 
     /**

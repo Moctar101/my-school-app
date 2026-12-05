@@ -84,6 +84,22 @@ $target = q("SELECT id FROM classes WHERE school_id = ? AND level_code = '2AC' L
 $admin->get('/classes');
 $admin->post('/classes/' . $college['id'] . '/move', ['target_class_id' => $target, 'who' => 'failed']);
 check(count(q('SELECT id FROM students WHERE class_id = ?', [$target])) === 0, 'لا راسبين ⇒ لا نقل');
+// المرحلة 1: لا قرار ولا ترحيل قبل اكتمال الفصول الثلاثة
+$admin->post('/classes/' . $college['id'] . '/move', ['target_class_id' => $target, 'who' => 'passed']);
+check(count(q('SELECT id FROM students WHERE class_id = ?', [$target])) === 0, 'لا ترحيل بفصل واحد فقط (لم يكتمل)');
+check(str_contains($admin->follow(), 'لم تكتمل'), 'رسالة: النتائج لم تكتمل');
+$surv->get('/results/annual?class_id=' . $college['id']);
+check(str_contains($surv->last, 'لم يكتمل') && !str_contains($surv->last, 'ينتقل</span>'), 'النتائج السنوية: «لم يكتمل» بدل القرار');
+foreach (['الثاني', 'الثالث'] as $t) {
+    foreach ($plan as $p) {
+        foreach (['فرض1', 'فرض2', 'امتحان'] as $ev) {
+            $surv->post('/results/entry', ['class_id' => $college['id'], 'subject_id' => $p['id'], 'term' => $t, 'eval' => $ev,
+                'score' => [$students[2] => '12', $students[3] => '15.5']]);
+        }
+    }
+}
+$surv->get('/results/annual?class_id=' . $college['id']);
+check(str_contains($surv->last, 'ينتقل'), 'القرار يظهر بعد اكتمال الفصول الثلاثة');
 $admin->post('/classes/' . $college['id'] . '/move', ['target_class_id' => $target, 'who' => 'passed']);
 check(count(q('SELECT id FROM students WHERE class_id = ?', [$target])) === 2, 'نقل الناجحين فقط');
 // الدرجات تتبع التلميذ بعد نقله أثناء السنة

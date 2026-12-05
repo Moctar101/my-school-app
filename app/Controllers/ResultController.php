@@ -175,8 +175,8 @@ final class ResultController extends Controller
                 $current = $sheet;
             }
         }
-        $avgs = array_filter(array_map(static fn($r) => $r['avg'], $termData), static fn($a) => $a !== null);
-        $general = $avgs ? round(array_sum($avgs) / count($avgs), 2) : null;
+        // نفس قاعدة النتائج السنوية: لا معدل عام ولا قرار قبل اكتمال الفصول الثلاثة
+        $general = Result::annualAverage(array_map(static fn($r) => $r['avg'], $termData));
         // غيابات السنة الدراسية للقسم فقط (كانت تُحسب كل الغيابات منذ التسجيل)
         $year = \App\Models\SchoolYear::find((int) $class['school_year_id']);
         [$yFrom, $yTo] = \App\Models\SchoolYear::range($year);
@@ -189,6 +189,7 @@ final class ResultController extends Controller
             'sheet' => $current, 'termData' => $termData, 'mine' => $termData[$term] ?? null, 'general' => $general,
             'absences' => $absences, 'yearName' => $student['year_name'] ?? '',
             'showAnnual' => $term === 'الثالث', 'pass' => $current['pass'],
+            'decision' => Result::decision($general, (float) $current['pass']),
         ], 'print');
     }
 }

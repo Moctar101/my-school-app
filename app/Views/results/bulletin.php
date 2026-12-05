@@ -62,7 +62,7 @@ $sumProd = 0;
       </tr>
       <?php if ($showAnnual): ?>
       <tr><td colspan="2">المعدل السنوي</td><td colspan="2" class="num big"><?= $general !== null ? num($general, 2) : '—' ?> / 20</td>
-        <td>القرار</td><td><b><?= $general === null ? '—' : ($general >= $pass ? 'ينتقل' : 'يعيد') ?></b></td></tr>
+        <td>القرار</td><td><b><?= e($decision ?? Result::PENDING) ?></b></td></tr>
       <?php endif; ?>
       <tr><td colspan="6" class="tr-notes">ملاحظات مجلس القسم: <?= e(Result::appreciation($mine['avg'] ?? null, 20)) ?></td></tr>
     </table>

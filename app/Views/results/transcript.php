@@ -53,7 +53,7 @@ $scale = $sheet['scale'];
         <?php if ($i === 0): ?><td rowspan="3">المعدل العام</td><td rowspan="3" class="num big"><?= $general !== null ? num($general, 2) : '' ?> / <?= num($scale) ?></td><td rowspan="3" dir="ltr">Moyenne générale</td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
-      <tr><td colspan="3">الغيابات: <?= (int) $absences ?></td><td colspan="3"><?php if ($showAnnual && $general !== null): ?>القرار: <b><?= $general >= $pass ? 'ينتقل' : 'يعيد' ?></b><?php endif; ?></td></tr>
+      <tr><td colspan="3">الغيابات: <?= (int) $absences ?></td><td colspan="3"><?php if ($showAnnual): ?>القرار: <b><?= e($decision ?? Result::PENDING) ?></b><?php endif; ?></td></tr>
       <tr><td colspan="6" class="tr-notes">الملاحظات / Observations: <?= e(Result::appreciation($mine['avg'] ?? null, $scale, true)) ?></td></tr>
     </table>
 

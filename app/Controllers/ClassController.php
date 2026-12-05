@@ -132,18 +132,30 @@ final class ClassController extends Controller
             $n = DB::run("UPDATE students SET class_id = ? WHERE class_id = ? AND school_id = ? AND status <> 'inactive'", [(int) $to['id'], $id, sid()])->rowCount();
         } else {
             // الترحيل حسب قرار النتائج السنوية (ينتقل / يعيد)؛ من لا قرار له يبقى في قسمه
+            // القرار لا يوجد إلا باكتمال الفصول الثلاثة؛ من لم يكتمل يبقى في قسمه
             $want = $who === 'passed' ? 'ينتقل' : 'يعيد';
             $ids = [];
+            $pending = 0;
             foreach (Result::annual($from)['rows'] as $r) {
-                if ($r['decision'] === $want) {
+                if ($r['decision'] === null) {
+                    $pending++;
+                } elseif ($r['decision'] === $want) {
                     $ids[] = (int) $r['student']['id'];
                 }
+            }
+            if (!$ids && $pending > 0) {
+                $this->flash('warning', "لم يُنقل أحد: نتائج الفصول الثلاثة لم تكتمل لـ {$pending} تلميذ في «{$from['name']}». أكمل إدخال الدرجات أولاً.");
+                $this->back('/classes');
             }
             $n = $ids ? DB::run('UPDATE students SET class_id = ? WHERE school_id = ? AND class_id = ? AND id IN (' . DB::placeholders($ids) . ')',
                 [(int) $to['id'], sid(), $id, ...$ids])->rowCount() : 0;
         }
         Audit::log('update', 'class', $id, ['moved_to' => $to['id'], 'count' => $n, 'who' => $who]);
-        $this->flash('success', "تم نقل {$n} تلميذ من «{$from['name']}» إلى «{$to['name']} — {$to['year_name']}».");
+        $msg = "تم نقل {$n} تلميذ من «{$from['name']}» إلى «{$to['name']} — {$to['year_name']}».";
+        if (!empty($pending)) {
+            $msg .= " وبقي {$pending} تلميذ لم تكتمل نتائجهم.";
+        }
+        $this->flash('success', $msg);
         $this->back('/classes');
     }
 
