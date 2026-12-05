@@ -44,7 +44,7 @@ $router->get('/subscription', [C\SubscriptionController::class, 'show'], ALL);
 $router->get('/students', [C\StudentController::class, 'index'], ALL);
 $router->get('/students/create', [C\StudentController::class, 'create'], STAFF);
 $router->post('/students', [C\StudentController::class, 'store'], STAFF);
-$router->get('/students/export', [C\StudentController::class, 'export'], STAFF);
+$router->get('/students/export', [C\StudentController::class, 'export'], ADMIN);  // يحتوي الرقم الوطني وهاتف الولي: للمدير فقط
 $router->get('/students/print', [C\StudentController::class, 'printList'], STAFF);
 $router->get('/students/{id}', [C\StudentController::class, 'show'], ALL);
 $router->get('/students/{id}/edit', [C\StudentController::class, 'edit'], STAFF);
@@ -89,6 +89,7 @@ $router->get('/results', [C\ResultController::class, 'index'], STAFF);
 $router->get('/results/annual', [C\ResultController::class, 'annual'], STAFF);
 $router->get('/results/entry', [C\ResultController::class, 'entry'], STAFF);
 $router->post('/results/entry', [C\ResultController::class, 'saveEntry'], STAFF);
+$router->get('/results/log', [C\ResultController::class, 'log'], ADMIN);
 $router->get('/results/transcript/{id}', [C\ResultController::class, 'transcript'], STAFF);
 
 // الرسوم

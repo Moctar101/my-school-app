@@ -135,13 +135,14 @@ CREATE TABLE `attendance_students` (
   `school_id` INT NOT NULL,
   `student_id` INT NOT NULL,
   `date` DATE NOT NULL,
-  `period` VARCHAR(30) DEFAULT NULL,
+  `period` VARCHAR(30) NOT NULL DEFAULT '',
   `status` VARCHAR(10) NOT NULL DEFAULT 'absent',
   `subject_id` INT NULL,
   `note` VARCHAR(255) DEFAULT NULL,
   `recorded_by` INT DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`), KEY `idx_attendance_student` (`student_id`), KEY `idx_att_student_date` (`student_id`, `date`), KEY `idx_att_date` (`school_id`, `date`, `period`)
+  PRIMARY KEY (`id`), UNIQUE KEY `uq_att_student_period` (`student_id`, `date`, `period`),
+  KEY `idx_attendance_student` (`student_id`), KEY `idx_att_student_date` (`student_id`, `date`), KEY `idx_att_date` (`school_id`, `date`, `period`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `staff_attendance` (
@@ -258,9 +259,26 @@ CREATE TABLE `audit_log` (
   PRIMARY KEY (`id`), KEY `idx_audit_school` (`school_id`, `id`), KEY `idx_audit_user` (`user_id`), KEY `idx_audit_action` (`action`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- سجل تعديل النقاط (المرحلة 1): من غيّر أي درجة، من كم إلى كم، ومتى
+CREATE TABLE `grade_log` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `school_id` INT NOT NULL,
+  `student_id` INT NOT NULL,
+  `subject_id` INT NOT NULL,
+  `academic_year_id` INT NOT NULL,
+  `term` VARCHAR(10) NOT NULL,
+  `exam_type` VARCHAR(20) NOT NULL,
+  `old_score` DECIMAL(6,2) NULL,
+  `new_score` DECIMAL(6,2) NULL,
+  `user_id` INT NULL,
+  `ip` VARCHAR(45) NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`), KEY `idx_gl_school` (`school_id`, `id`), KEY `idx_gl_student` (`school_id`, `student_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 INSERT INTO `roles` (`id`, `name`) VALUES (1, 'admin'), (2, 'observer'), (3, 'accountant'), (9, 'owner');
 INSERT INTO `settings` (`school_id`, `setting_key`, `setting_value`) VALUES
-  (0, 'platform_name', 'منصة تسيير المدارس'), (0, 'trial_days', '30'), (0, 'registration_open', '1');
+  (0, 'platform_name', 'منصة تسيير المدارس'), (0, 'trial_days', '14'), (0, 'registration_open', '1');
 -- بعد التنفيذ: ضع setup_key في config.php ثم افتح /setup لإنشاء حساب مالك المنصة.

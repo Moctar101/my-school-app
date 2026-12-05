@@ -1,0 +1,19 @@
+/                                  small  10/63   minFont 11.0  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-light 163x38
+/students                          small 137/195  minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 42x38
+/students/3                        small  17/45   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.back-link 171x23
+/students/3/edit                   small  17/45   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.back-link 87x23
+/classes                           small  53/81   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | BUTTON.btn.btn-outline-primary 119x38
+/subjects                          small  61/89   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.year-tab.active 87x40
+/payments?class_id=7               small 251/279  minFont 10.9  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 42x38
+/payments/create                   small  13/43   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.back-link 63x23
+/payments/unpaid                   small 243/271  minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 42x38
+/payments/journal                  small  77/105  minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 42x38
+/results?class_id=7                small  37/65   minFont 10.9  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 42x38
+/results/entry?class_id=7          small  65/93   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 133x38
+/results/annual?class_id=7         small   6/34   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 89x38
+/attendance/roll?class_id=1        small  17/45   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 42x38
+/attendance                        small  34/62   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 42x38
+/expenses                          small  14/42   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | A.btn.btn-outline-secondary 42x38
+/settings                          small  27/57   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | INPUT.form-control 294x42
+/users                             small  10/38   minFont 11.2  BUTTON.btn-icon.d-lg-none.ms-auto 40x40 | BUTTON.btn-icon 40x40 | BUTTON.btn.btn-primary 328x38
+TOTAL small=1089 minFont=10.9

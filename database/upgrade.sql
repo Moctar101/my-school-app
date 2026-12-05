@@ -154,7 +154,7 @@ ALTER TABLE `settings` ADD COLUMN IF NOT EXISTS `school_id` INT NOT NULL DEFAULT
 ALTER TABLE `settings` DROP PRIMARY KEY, ADD PRIMARY KEY (`school_id`, `setting_key`);
 INSERT IGNORE INTO `settings` (`school_id`, `setting_key`, `setting_value`) VALUES
   (1, 'school_name', 'مدرسة أغلمبيت الحرة'), (1, 'school_name_fr', 'Ecoles Privées Agle Mbite'), (1, 'school_slogan', 'مثابرة - جد - تميز'),
-  (0, 'platform_name', 'منصة تسيير المدارس'), (0, 'trial_days', '30'), (0, 'registration_open', '1');
+  (0, 'platform_name', 'منصة تسيير المدارس'), (0, 'trial_days', '14'), (0, 'registration_open', '1');
 
 -- 11) الاشتراكات، محاولات الدخول، سجل النشاط
 CREATE TABLE IF NOT EXISTS `subscriptions` (

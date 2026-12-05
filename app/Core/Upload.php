@@ -12,6 +12,8 @@ namespace App\Core;
 final class Upload
 {
     public const MAX_BYTES = 4 * 1024 * 1024;
+    /** أقصى عرض أو ارتفاع مقبول (صورة 4000×4000 تحتاج نحو 110MB عند فكّها في GD) */
+    public const MAX_SIDE = 4000;
 
     /** @return array{0:?string,1:?string} [اسم الملف, رسالة الخطأ] */
     public static function image(array $file, string $subdir, int $maxSide = 600, string $format = 'jpg'): array
@@ -38,8 +40,17 @@ final class Upload
             return [null, 'الصيغ المسموحة: JPG أو PNG أو WEBP.'];
         }
         [$w, $h] = $info;
-        if ($w < 16 || $h < 16 || $w > 8000 || $h > 8000) {
-            return [null, 'أبعاد الصورة غير مناسبة.'];
+        if ($w < 16 || $h < 16) {
+            return [null, 'أبعاد الصورة صغيرة جداً.'];
+        }
+        if ($w > self::MAX_SIDE || $h > self::MAX_SIDE) {
+            return [null, 'أبعاد الصورة كبيرة جداً (' . $w . '×' . $h . '). الحد الأقصى ' . self::MAX_SIDE . '×' . self::MAX_SIDE
+                . ' بكسل: صغّرها أو التقطها بدقة أقل.'];
+        }
+        // فحص الذاكرة قبل فك الصورة: فكّها يحتاج عرض × ارتفاع × 4 بايت تقريباً، وتجاوز memory_limit
+        // يُسقط الطلب بخطأ قاتل لا يمكن التقاطه (500)
+        if (!self::fitsInMemory($w, $h)) {
+            return [null, 'الصورة كبيرة على ذاكرة الخادم (' . $w . '×' . $h . '). صغّرها إلى 2000 بكسل تقريباً ثم أعد المحاولة.'];
         }
         $src = match ($info[2]) {
             IMAGETYPE_JPEG => @imagecreatefromjpeg($tmp),
@@ -75,6 +86,33 @@ final class Upload
             return [null, 'تعذر حفظ الصورة.'];
         }
         return [$name, null];
+    }
+
+    /** تقدير الذاكرة اللازمة لفك صورة في GD (بالبايت): 4 بايت للبكسل × معامل احتياط، + الصورة المصغّرة */
+    public static function estimateBytes(int $w, int $h, int $maxSide = 600): int
+    {
+        return (int) ($w * $h * 4 * 1.7) + $maxSide * $maxSide * 4 + 2 * 1024 * 1024;
+    }
+
+    /** memory_limit بالبايت (-1 = غير محدود ⇒ PHP_INT_MAX) */
+    public static function memoryLimit(): int
+    {
+        $v = trim((string) ini_get('memory_limit'));
+        if ($v === '' || $v === '-1') {
+            return PHP_INT_MAX;
+        }
+        $n = (int) $v;
+        return match (strtolower(substr($v, -1))) {
+            'g' => $n * 1024 ** 3,
+            'm' => $n * 1024 ** 2,
+            'k' => $n * 1024,
+            default => $n,
+        };
+    }
+
+    public static function fitsInMemory(int $w, int $h, int $maxSide = 600): bool
+    {
+        return memory_get_usage(true) + self::estimateBytes($w, $h, $maxSide) < self::memoryLimit();
     }
 
     /** مسار آمن لملف مرفوع (يمنع ../) */

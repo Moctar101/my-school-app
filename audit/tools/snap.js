@@ -1,0 +1,27 @@
+// لقطات قبل/بعد: node audit/tools/snap.js <tag> <before|after> <user> <pass> name=/url [name=/url ...]
+// تحفظ في audit/screenshots/phase1/<tag>-<name>-<width>-<phase>.jpg على عرضي 360 و1366.
+const { chromium } = require('playwright');
+const [tag, phase, user, pass, ...pairs] = process.argv.slice(2);
+const B = process.env.BASE || 'http://127.0.0.1:8000';
+(async () => {
+  const b = await chromium.launch();
+  for (const w of [360, 1366]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: w < 800 ? 780 : 900 }, deviceScaleFactor: 1 });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    const p = await ctx.newPage();
+    if (user !== '-') {
+      await p.goto(B + '/login');
+      await p.fill('[name=username]', user); await p.fill('[name=password]', pass);
+      await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
+    }
+    for (const pair of pairs) {
+      const i = pair.indexOf('=');
+      const name = pair.slice(0, i), url = pair.slice(i + 1);
+      const resp = await p.goto(B + url);
+      await p.screenshot({ path: `${__dirname}/../screenshots/phase1/${tag}-${name}-${w}-${phase}.jpg`, type: 'jpeg', quality: 55, fullPage: w > 800 });
+      console.log(w, name, resp.status());
+    }
+    await ctx.close();
+  }
+  await b.close();
+})();

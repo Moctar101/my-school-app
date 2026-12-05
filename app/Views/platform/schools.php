@@ -1,4 +1,4 @@
-<?php $labels = ['active' => 'مفعّلة', 'pending' => 'قيد المراجعة', 'suspended' => 'موقوفة', 'expired' => 'منتهية']; ?>
+<?php $labels = ['active' => 'مفعّلة', 'pending' => 'قيد المراجعة', 'suspended' => 'موقوفة', 'readonly' => 'منتهية (قراءة فقط)', 'expired' => 'منتهية']; ?>
 <div class="page-head">
   <div><h1>المدارس</h1><p><?= count($rows) ?> مدرسة</p></div>
   <div class="page-actions"><a class="btn btn-outline-secondary" href="<?= e(url('/platform/schools', ['q' => $q, 'state' => $state, 'export' => 1])) ?>"><i class="bi bi-filetype-csv"></i> تصدير</a></div>

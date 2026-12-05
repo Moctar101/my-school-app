@@ -26,6 +26,7 @@ if (isset($absences)) { $tabs['abs'] = 'الغياب (' . count($absences) . ')'
     <?php if (can([1, 2])): ?>
       <a class="btn btn-light" href="<?= e(url('/students/' . $s['id'] . '/edit')) ?>"><i class="bi bi-pencil"></i> تعديل</a>
       <a class="btn btn-light" href="<?= e(url('/results/transcript/' . $s['id'])) ?>" target="_blank" rel="noopener"><i class="bi bi-file-earmark-text"></i> كشف الدرجات</a>
+      <?php if (can([1])): ?><a class="btn btn-light" href="<?= e(url('/results/log', ['student_id' => $s['id']])) ?>"><i class="bi bi-clock-history"></i> سجل النقاط</a><?php endif; ?>
       <a class="btn btn-light" href="<?= e(url('/attendance/notice/' . $s['id'])) ?>" target="_blank" rel="noopener"><i class="bi bi-envelope-paper"></i> إشعار غياب</a>
     <?php endif; ?>
     <?php if (can([1, 3])): ?>

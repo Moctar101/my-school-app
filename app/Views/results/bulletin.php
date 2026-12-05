@@ -52,19 +52,19 @@ $sumProd = 0;
     </table>
 
     <table class="tr-summary">
-      <tr><td>معدل الفصل</td><td class="num big"><?= $mine && $mine['avg'] !== null ? num($mine['avg'], 2) : '' ?> / 20</td>
+      <tr><td>معدل الفصل</td><td class="num big"><?php if ($mine && $mine['incomplete']): ?><span class="incomplete">ناقص</span><?php else: ?><?= $mine && $mine['avg'] !== null ? num($mine['avg'], 2) : '' ?> / 20<?php endif; ?></td>
         <td>الرتبة</td><td class="num"><?= $mine && $mine['rank'] ? $mine['rank'] . ' / ' . $mine['count'] : '—' ?></td>
         <td>الغيابات</td><td class="num"><?= (int) $absences ?></td></tr>
       <tr>
         <?php foreach (Result::TERMS as $i => $t): $td = $termData[$t] ?? null; ?>
-          <td>الفصل <?= e($t) ?></td><td class="num"><?= $td && $td['avg'] !== null ? num($td['avg'], 2) : '—' ?></td>
+          <td>الفصل <?= e($t) ?></td><td class="num"><?= $td && $td['incomplete'] ? '<span class="incomplete">ناقص</span>' : ($td && $td['avg'] !== null ? num($td['avg'], 2) : '—') ?></td>
         <?php endforeach; ?>
       </tr>
       <?php if ($showAnnual): ?>
       <tr><td colspan="2">المعدل السنوي</td><td colspan="2" class="num big"><?= $general !== null ? num($general, 2) : '—' ?> / 20</td>
-        <td>القرار</td><td><b><?= $general === null ? '—' : ($general >= $pass ? 'ينتقل' : 'يعيد') ?></b></td></tr>
+        <td>القرار</td><td><b><?= e($decision ?? Result::PENDING) ?></b></td></tr>
       <?php endif; ?>
-      <tr><td colspan="6" class="tr-notes">ملاحظات مجلس القسم: <?= e(Result::appreciation($mine['avg'] ?? null, 20)) ?></td></tr>
+      <tr><td colspan="6" class="tr-notes">ملاحظات مجلس القسم: <?php if ($mine && $mine['incomplete']): ?><b>ناقص</b>: لم تُدخل درجات <?= (int) $mine['missing'] ?> مادة، فلا معدل ولا رتبة لهذا الفصل.<?php else: ?><?= e(Result::appreciation($mine['avg'] ?? null, 20)) ?><?php endif; ?></td></tr>
     </table>
 
     <table class="tr-signs"><tr>

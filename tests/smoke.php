@@ -14,85 +14,7 @@ declare(strict_types=1);
 $base = rtrim($argv[1] ?? 'http://127.0.0.1:8000', '/');
 $setupKey = $argv[2] ?? 'test-setup-key-123456';
 
-final class Client
-{
-    private string $jar;
-    public string $last = '';
-    public int $code = 0;
-    public ?string $location = null;
-
-    public function __construct(private string $base)
-    {
-        $this->jar = tempnam(sys_get_temp_dir(), 'jar');
-    }
-
-    public function get(string $path, int $expect = 200): string
-    {
-        return $this->req('GET', $path, null, $expect);
-    }
-
-    public function post(string $path, array $data, int $expect = 302): string
-    {
-        $data['_token'] ??= $this->token();
-        return $this->req('POST', $path, $data, $expect);
-    }
-
-    public function token(): string
-    {
-        if (!preg_match('/name="_token" value="([a-f0-9]{64})"/', $this->last, $m)
-            && !preg_match('/data-csrf="([a-f0-9]{64})"/', $this->last, $m)) {
-            // صفحات الطباعة بلا رمز: نجلبه من صفحة الدخول (زائر) أو صفحة الحساب (مستخدم مسجل)
-            $this->req('GET', '/login', null, 0);
-            if ($this->code === 302) {
-                $this->get('/profile');
-            }
-            preg_match('/name="_token" value="([a-f0-9]{64})"/', $this->last, $m) || preg_match('/data-csrf="([a-f0-9]{64})"/', $this->last, $m);
-        }
-        return $m[1] ?? '';
-    }
-
-    private function req(string $method, string $path, ?array $data, int $expect): string
-    {
-        $ch = curl_init($this->base . $path);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIEJAR => $this->jar,
-            CURLOPT_COOKIEFILE => $this->jar, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 30,
-        ]);
-        if ($method === 'POST') {
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data ?? []));
-        }
-        $raw = (string) curl_exec($ch);
-        $this->code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        $hs = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-        $headers = substr($raw, 0, $hs);
-        $body = substr($raw, $hs);
-        $this->location = preg_match('/^Location:\s*(.+)$/mi', $headers, $m) ? trim($m[1]) : null;
-        if ($expect !== 0 && $this->code !== $expect) {
-            $snippet = preg_replace('/\s+/', ' ', strip_tags(substr($body, 0, 3000)));
-            throw new RuntimeException("$method $path => {$this->code} (expected $expect) " . ($this->location ?? '') . "\n" . mb_substr($snippet, 0, 900));
-        }
-        if ($this->code === 200 && str_contains($headers, 'text/html')) {
-            $this->last = $body;
-        }
-        if (preg_match('/<pre dir="ltr">(.{0,600})/s', $body, $m)) {
-            throw new RuntimeException("$method $path rendered an exception: " . html_entity_decode(strip_tags($m[1])));
-        }
-        return $body;
-    }
-
-    /** نص رسائل الفلاش في الصفحة التالية */
-    public function follow(): string
-    {
-        if (!$this->location) {
-            return '';
-        }
-        $p = parse_url($this->location);
-        $this->get(($p['path'] ?? '/') . (isset($p['query']) ? '?' . $p['query'] : ''));
-        preg_match_all('/<div class="alert alert-(\w+)[^"]*flash[^"]*"[^>]*>(.*?)<button/s', $this->last, $m, PREG_SET_ORDER);
-        return implode(' | ', array_map(static fn($x) => $x[1] . ': ' . trim(strip_tags($x[2])), $m));
-    }
-}
+require __DIR__ . '/lib/client.php';
 
 $ok = 0;
 function check(bool $cond, string $msg): void
@@ -135,13 +57,24 @@ try {
     $admin->post('/register', ['school_name' => 'مدرسة النجاح الحرة', 'stage' => 'both', 'city' => 'نواكشوط', 'phone' => '22334455',
         'full_name' => 'محمد المدير', 'username' => 'najah', 'password' => 'Madrasa2026x', 'password_confirmation' => 'Madrasa2026x', 'terms' => '1']);
     $schoolId = (int) q("SELECT id FROM schools WHERE name = 'مدرسة النجاح الحرة'")[0]['id'];
-    check($schoolId > 0, 'المدرسة مسجلة بانتظار التفعيل');
-    $owner->get('/platform/schools/' . $schoolId);
-    $owner->post('/platform/schools/' . $schoolId . '/activate', []);
-    check(q('SELECT status FROM schools WHERE id = ?', [$schoolId])[0]['status'] === 'active', 'المالك فعّل المدرسة');
-
+    $sch = q('SELECT status, trial_ends, activated_at FROM schools WHERE id = ?', [$schoolId])[0] ?? [];
+    check($schoolId > 0 && $sch['status'] === 'active' && $sch['activated_at'] !== null, 'المدرسة مفعّلة فور التسجيل');
+    check($sch['trial_ends'] === date('Y-m-d', strtotime('+14 days')), 'فترة تجريبية 14 يوماً (' . $sch['trial_ends'] . ')');
+    $admin->follow();
+    check(str_contains($admin->last, 'فترة تجريبية مجانية 14 يوماً'), 'رسالة التسجيل تذكر الفترة التجريبية');
+    // المالك يرى التسجيل الجديد ويستطيع إيقافه ثم إعادة تفعيله
+    $owner->get('/platform');
+    check(str_contains($owner->last, 'مدرسة النجاح الحرة') && str_contains($owner->last, '/suspend'), 'التسجيل الجديد في لوحة المنصة مع زر الإيقاف');
+    $owner->post('/platform/schools/' . $schoolId . '/suspend', []);
+    check(q('SELECT status FROM schools WHERE id = ?', [$schoolId])[0]['status'] === 'suspended', 'المالك أوقف المدرسة');
     $admin->get('/login');
-    $admin->post('/login', ['username' => 'najah', 'password' => 'Madrasa2026x']);
+    $admin->post('/login', ['username' => 'najah', 'password' => 'Madrasa2026x'], 0);
+    $admin->get('/', 0);
+    check($admin->code === 403, 'مدرسة موقوفة ⇒ لا دخول للوحة (' . $admin->code . ')');
+    $owner->post('/platform/schools/' . $schoolId . '/activate', []);
+    $sch2 = q('SELECT status, trial_ends FROM schools WHERE id = ?', [$schoolId])[0];
+    check($sch2['status'] === 'active' && $sch2['trial_ends'] === $sch['trial_ends'], 'إعادة التفعيل لا تمدد التجربة');
+
     $admin->get('/');
     check(str_contains($admin->last, 'مدرسة النجاح الحرة'), 'لوحة المدرسة تعمل');
 

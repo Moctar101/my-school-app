@@ -1,5 +1,5 @@
 <?php
-$labels = ['active' => 'مفعّل', 'pending' => 'قيد المراجعة', 'suspended' => 'موقوف', 'expired' => 'منتهٍ'];
+$labels = ['active' => 'مفعّل', 'readonly' => 'منتهٍ — قراءة وتصدير فقط', 'pending' => 'قيد المراجعة', 'suspended' => 'موقوف', 'expired' => 'منتهٍ — مقفل'];
 ?>
 <div class="page-head"><div><h1>اشتراك المدرسة</h1><p><?= e($school['name']) ?></p></div></div>
 <div class="kpis">
@@ -30,6 +30,6 @@ $labels = ['active' => 'مفعّل', 'pending' => 'قيد المراجعة', 'su
     <?php endif; ?>
   </section>
 </div>
-<?php if ($state !== 'active'): ?>
+<?php if (!in_array($state, ['active', 'readonly'], true)): ?>
   <form method="post" action="<?= e(url('/logout')) ?>" class="mt-3"><?= csrf_field() ?><button class="btn btn-light">تسجيل الخروج</button></form>
 <?php endif; ?>

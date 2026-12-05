@@ -1,5 +1,5 @@
 <?php
-$labels = ['active' => 'مفعّلة', 'pending' => 'قيد المراجعة', 'suspended' => 'موقوفة', 'expired' => 'انتهى الاشتراك'];
+$labels = ['active' => 'مفعّلة', 'pending' => 'قيد المراجعة', 'suspended' => 'موقوفة', 'readonly' => 'انتهى الاشتراك (قراءة وتصدير فقط)', 'expired' => 'انتهى الاشتراك (مقفلة)'];
 $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) ($until ?? today())))));
 ?>
 <a class="back-link" href="<?= e(url('/platform/schools')) ?>"><i class="bi bi-arrow-right"></i> المدارس</a>

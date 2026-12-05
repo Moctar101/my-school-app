@@ -25,6 +25,10 @@ final class Settings
         'primary_pass'      => '',     // معدل النجاح في الأساسي (فارغ = نصف السلّم)
         'secondary_pass'    => '10',   // معدل النجاح في الثانوي من 20
         'comp_weight'       => '2',    // وزن الامتحان مقابل معدل الفروض في الثانوي
+        // أوزان الفصول في المعدل السنوي (الافتراضي متوسط بسيط 1/1/1)
+        'term_w1'           => '1',
+        'term_w2'           => '1',
+        'term_w3'           => '1',
         'director_name'     => '',
         'logo_file'         => '',
         // رسالة تذكير الأولياء عبر واتساب
@@ -37,7 +41,7 @@ final class Settings
         'platform_phone'      => '',
         'platform_whatsapp'   => '',
         'platform_email'      => '',
-        'trial_days'          => '30',
+        'trial_days'          => '14',
         'price_text'          => '',
         'registration_open'   => '1',
         'maintenance'         => '0',

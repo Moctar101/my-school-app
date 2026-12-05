@@ -70,7 +70,7 @@ abstract class Controller
         return Validator::isDate((string) $v) ? (string) $v : null;
     }
 
-    protected function notFound(string $msg = 'العنصر المطلوب غير موجود.'): void
+    protected function notFound(string $msg = 'العنصر المطلوب غير موجود.'): never
     {
         View::error(404, $msg);
         exit;

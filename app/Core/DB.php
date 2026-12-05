@@ -114,7 +114,7 @@ final class DB
      * (طبقة حماية ثانية ضد الوصول لبيانات مدرسة أخرى).
      */
     public const TENANT_TABLES = ['students', 'classes', 'school_years', 'subjects', 'subject_plans', 'Results',
-        'attendance_students', 'staff_attendance', 'payments', 'expenses', 'salaries', 'employees'];
+        'attendance_students', 'staff_attendance', 'payments', 'expenses', 'salaries', 'employees', 'grade_log'];
 
     private static function scoped(string $table): bool
     {

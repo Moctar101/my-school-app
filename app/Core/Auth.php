@@ -18,7 +18,7 @@ final class Auth
     public const OWNER = 9;
 
     private const MAX_USER_FAILS = 5;
-    private const MAX_IP_FAILS = 20;
+    private const MAX_IP_FAILS = 50;  // مرتفع لأن تلاميذ المدرسة كثيراً ما يشتركون في عنوان IP واحد (شبكة الهاتف أو Wi-Fi المدرسة)
     private const WINDOW_MINUTES = 15;
     private const DUMMY_HASH = '$2y$10$NBsLRKgprMs02HAT7qgde.qNMfDFjzOqMV60wbpskv4gz3Xgf.Su6';
 

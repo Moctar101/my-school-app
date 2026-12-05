@@ -115,7 +115,7 @@ $action = $editing ? url('/students/' . $s['id']) : url('/students');
       </div>
       <div>
         <input type="file" class="form-control" name="photo" accept="image/jpeg,image/png,image/webp" data-preview="photoPreview" aria-label="صورة التلميذ">
-        <div class="form-text">JPG أو PNG أو WEBP، حتى 4 ميغابايت. تُصغَّر تلقائياً.</div>
+        <div class="form-text">JPG أو PNG أو WEBP، حتى 4 ميغابايت و4000×4000 بكسل. تُصغَّر تلقائياً.</div>
         <?php if ($editing && !empty($s['photo'])): ?>
           <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="remove_photo" value="1" id="rmp"><label class="form-check-label" for="rmp">حذف الصورة الحالية</label></div>
         <?php endif; ?>

@@ -30,7 +30,7 @@ final class PlatformController extends Controller
     public function dashboard(): void
     {
         $schools = DB::all('SELECT * FROM schools ORDER BY id DESC');
-        $byState = ['active' => 0, 'pending' => 0, 'suspended' => 0, 'expired' => 0];
+        $byState = ['active' => 0, 'readonly' => 0, 'pending' => 0, 'suspended' => 0, 'expired' => 0];
         $expiring = [];
         foreach ($schools as $s) {
             $st = $this->state($s);
@@ -60,7 +60,9 @@ final class PlatformController extends Controller
             'pageTitle' => 'لوحة المنصة',
             'byState'   => $byState,
             'total'     => count($schools),
-            'pending'   => array_values(array_filter($schools, fn($s) => $s['status'] === 'pending')),
+            // طلبات قديمة قيد المراجعة + مدارس سُجّلت آخر 14 يوماً (تُفعَّل تلقائياً ويمكن إيقافها من هنا)
+            'pending'   => array_values(array_filter($schools, fn($s) => $s['status'] === 'pending'
+                || ($s['created_at'] ?? '') >= date('Y-m-d', strtotime('-14 days')))),
             'expiring'  => $expiring,
             'students'  => (int) DB::value("SELECT COUNT(*) FROM students WHERE status <> 'inactive'"),
             'users'     => (int) DB::value('SELECT COUNT(*) FROM users WHERE school_id IS NOT NULL AND is_active = 1'),
@@ -96,7 +98,8 @@ final class PlatformController extends Controller
         }
         unset($r);
         if ($state !== '') {
-            $rows = array_values(array_filter($rows, static fn($r) => $r['state'] === $state));
+            // «منتهية» تشمل أيضاً من هي في مهلة القراءة فقط
+            $rows = array_values(array_filter($rows, static fn($r) => $r['state'] === $state || ($state === 'expired' && $r['state'] === 'readonly')));
         }
         if ($this->query('export') === '1') {
             Csv::download('schools', ['الرقم', 'المدرسة', 'المدينة', 'الهاتف', 'النوع', 'الحالة', 'صالح حتى', 'التلاميذ', 'تاريخ التسجيل'],
@@ -126,7 +129,7 @@ final class PlatformController extends Controller
             'users' => DB::all('SELECT id, username, full_name, role_id, is_active, is_tester, last_login_at FROM users WHERE school_id = ? ORDER BY role_id', [$id]),
             'subs' => DB::all('SELECT sb.*, u.full_name AS by_name FROM subscriptions sb LEFT JOIN users u ON u.id = sb.created_by WHERE sb.school_id = ? ORDER BY sb.id DESC', [$id]),
             'activity' => DB::all('SELECT a.*, u.full_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.school_id = ? ORDER BY a.id DESC LIMIT 15', [$id]),
-            'trialDays' => (int) Settings::platform('trial_days', 30),
+            'trialDays' => (int) Settings::platform('trial_days', 14),
         ]);
     }
 
@@ -153,7 +156,7 @@ final class PlatformController extends Controller
     public function activate(int $id): void
     {
         $s = $this->school($id);
-        $trial = $s['trial_ends'] ?: date('Y-m-d', strtotime('+' . (int) Settings::platform('trial_days', 30) . ' days'));
+        $trial = $s['trial_ends'] ?: date('Y-m-d', strtotime('+' . (int) Settings::platform('trial_days', 14) . ' days'));
         DB::run("UPDATE schools SET status = 'active', activated_at = COALESCE(activated_at, ?), trial_ends = ? WHERE id = ?", [date('Y-m-d H:i:s'), $trial, $id]);
         Audit::log('activate', 'school', $id, ['trial_ends' => $trial], $id);
         $this->flash('success', 'فُعّلت المدرسة «' . $s['name'] . '». الفترة التجريبية حتى ' . $trial . '.');
@@ -281,7 +284,7 @@ final class PlatformController extends Controller
             $this->redirect('/platform/schools/' . $id);
         }
         DB::transaction(static function () use ($id) {
-            foreach (['subject_plans', 'Results', 'attendance_students', 'staff_attendance', 'payments', 'salaries', 'expenses',
+            foreach (['subject_plans', 'Results', 'grade_log', 'attendance_students', 'staff_attendance', 'payments', 'salaries', 'expenses',
                          'employees', 'classes', 'subjects', 'school_years', 'settings', 'subscriptions', 'users'] as $t) {
                 DB::run("DELETE FROM `$t` WHERE school_id = ?", [$id]);
             }

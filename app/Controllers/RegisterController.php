@@ -67,7 +67,9 @@ final class RegisterController extends Controller
         $schoolId = DB::transaction(static function () use ($d) {
             $schoolId = DB::insert('schools', [
                 'name' => $d['school_name'], 'stage' => $d['stage'], 'city' => $d['city'], 'phone' => $d['phone'],
-                'status' => 'pending', 'created_at' => date('Y-m-d H:i:s'),
+                // تفعيل فوري بفترة تجريبية (14 يوماً افتراضياً)؛ يبقى للمالك إيقافها من لوحة المنصة
+                'status' => 'active', 'activated_at' => date('Y-m-d H:i:s'),
+                'trial_ends' => date('Y-m-d', strtotime('+' . self::trialDays() . ' days')), 'created_at' => date('Y-m-d H:i:s'),
             ]);
             $start = (int) date('n') >= 9 ? (int) date('Y') : (int) date('Y') - 1;
             $yearId = DB::insert('school_years', ['school_id' => $schoolId, 'name' => $start . '-' . ($start + 1), 'start_year' => $start]);
@@ -84,7 +86,13 @@ final class RegisterController extends Controller
         });
         Audit::log('register', 'school', $schoolId, ['name' => $d['school_name'], 'city' => $d['city']], $schoolId);
         $this->clearOld();
-        $this->flash('success', 'تم تسجيل «' . $d['school_name'] . '». سيُراجع الطلب ويُفعَّل قريباً، ويمكنك الدخول بحسابك لمتابعة حالته.');
+        $this->flash('success', 'تم تسجيل «' . $d['school_name'] . '» وتفعيل الحساب: فترة تجريبية مجانية ' . self::trialDays() . ' يوماً. سجّل الدخول الآن.');
         $this->redirect('/login');
+    }
+
+    /** أيام التجربة من إعداد المنصة (trial_days)، افتراضياً 14 */
+    public static function trialDays(): int
+    {
+        return max(1, (int) Settings::platform('trial_days', 14));
     }
 }
