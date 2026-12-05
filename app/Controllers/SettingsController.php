@@ -38,12 +38,21 @@ final class SettingsController extends Controller
             'primary_pass'      => 'nullable|numeric|min:0|max:20',
             'secondary_pass'    => 'required|numeric|min:0|max:20',
             'comp_weight'       => 'required|numeric|min:0|max:5',
+            'term_w1'           => 'nullable|numeric|min:0|max:5',
+            'term_w2'           => 'nullable|numeric|min:0|max:5',
+            'term_w3'           => 'nullable|numeric|min:0|max:5',
             'wa_reminder'       => 'nullable|string|max:600',
             'wa_absence'        => 'nullable|string|max:600',
         ]);
         $stage = (string) ($_POST['stage'] ?? '');
         if (!array_key_exists($stage, \App\Models\Curriculum::STAGES)) {
             $err['stage'] = 'نوع المدرسة غير صالح.';
+        }
+        foreach (['term_w1', 'term_w2', 'term_w3'] as $k) {
+            $d[$k] = ($d[$k] ?? '') === '' || $d[$k] === null ? '1' : $d[$k];   // فارغ = 1 (متوسط بسيط)
+        }
+        if (!$err && (float) $d['term_w1'] + (float) $d['term_w2'] + (float) $d['term_w3'] <= 0) {
+            $err['term_w1'] = 'مجموع أوزان الفصول يجب أن يكون أكبر من صفر.';
         }
         if (!$err && $d['current_year_id'] && !SchoolYear::find((int) $d['current_year_id'])) {
             $err['current_year_id'] = 'السنة غير موجودة.';

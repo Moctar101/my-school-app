@@ -137,14 +137,42 @@ final class Result
      */
     public static function annualAverage(array $termAvgs): ?float
     {
-        $vals = [];
+        $weights = self::termWeights();
+        $sum = 0.0;
+        $wSum = 0.0;
         foreach (self::TERMS as $t) {
             if (!isset($termAvgs[$t]) || $termAvgs[$t] === null) {
                 return null;
             }
-            $vals[] = (float) $termAvgs[$t];
+            $sum += (float) $termAvgs[$t] * $weights[$t];
+            $wSum += $weights[$t];
         }
-        return round(array_sum($vals) / count($vals), 2);
+        return $wSum > 0 ? round($sum / $wSum, 2) : null;
+    }
+
+    /** أوزان الفصول في المعدل السنوي من إعدادات المدرسة [term => weight]؛ الافتراضي 1/1/1 (متوسط بسيط) */
+    public static function termWeights(): array
+    {
+        $w = [];
+        foreach (self::TERMS as $i => $t) {
+            $v = Settings::get('term_w' . ($i + 1), '1');
+            $w[$t] = is_numeric($v) ? max(0.0, (float) $v) : 1.0;
+        }
+        return array_sum($w) > 0 ? $w : array_fill_keys(self::TERMS, 1.0);
+    }
+
+    /** وصف قاعدة المعدل السنوي للعرض */
+    public static function annualFormula(): string
+    {
+        $w = self::termWeights();
+        if (count(array_unique($w)) === 1) {
+            return 'المعدل السنوي = متوسط الفصول الثلاثة';
+        }
+        $parts = [];
+        foreach (array_values($w) as $i => $v) {
+            $parts[] = 'ف' . ($i + 1) . ($v == 1.0 ? '' : ' × ' . num($v, $v == (int) $v ? 0 : 1));
+        }
+        return 'المعدل السنوي = (' . implode(' + ', $parts) . ') ÷ ' . num(array_sum($w), array_sum($w) == (int) array_sum($w) ? 0 : 1);
     }
 
     /** معدلات الفصول مع إسقاط الفصول الناقصة (تنقصها مادة): لا تُحتسب في المعدل السنوي */

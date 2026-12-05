@@ -49,6 +49,14 @@
       <div class="col-md-4"><label class="form-label" for="sp2">معدل الانتقال في الإعدادي والثانوي (من 20)</label><input class="form-control num" type="number" step="0.25" min="0" max="20" id="sp2" name="secondary_pass" value="<?= e($s['secondary_pass']) ?>"></div>
       <div class="col-md-4"><label class="form-label" for="cw">وزن الامتحان مقابل معدل الفرضين</label><input class="form-control num" type="number" step="0.5" min="0" max="5" id="cw" name="comp_weight" value="<?= e($s['comp_weight']) ?>">
         <div class="form-text">2 تعني: معدل المادة = (معدل الفرضين + الامتحان × 2) ÷ 3</div></div>
+      <div class="col-12"><span class="form-label d-block">وزن كل فصل في المعدل السنوي</span>
+        <div class="row g-2">
+          <?php foreach (['الأول', 'الثاني', 'الثالث'] as $i => $t): ?>
+            <div class="col-4"><label class="form-label small" for="tw<?= $i + 1 ?>">الفصل <?= e($t) ?></label>
+              <input class="form-control num" type="number" step="0.5" min="0" max="5" id="tw<?= $i + 1 ?>" name="term_w<?= $i + 1 ?>" value="<?= e($s['term_w' . ($i + 1)]) ?>"></div>
+          <?php endforeach; ?>
+        </div>
+        <div class="form-text">1 و1 و1 = متوسط بسيط (الافتراضي). مثال: 1 و1 و2 تعني أن الفصل الثالث يُحسب مرتين: (ف1 + ف2 + ف3 × 2) ÷ 4</div></div>
     </div>
   </fieldset>
   <fieldset>

@@ -1,6 +1,6 @@
 <?php use App\Models\Result; ?>
 <div class="page-head">
-  <div><h1>النتائج السنوية</h1><p>المعدل السنوي = متوسط الفصول الثلاثة، ولا قرار قبل اكتمالها · معدل الانتقال <?= $annual ? num($annual['pass'], 1) . ' من ' . num($annual['scale']) : '' ?> (من الإعدادات)</p></div>
+  <div><h1>النتائج السنوية</h1><p><?= e(Result::annualFormula()) ?>، ولا قرار قبل اكتمالها · معدل الانتقال <?= $annual ? num($annual['pass'], 1) . ' من ' . num($annual['scale']) : '' ?> (من الإعدادات)</p></div>
   <?php if ($class): ?><div class="page-actions"><a class="btn btn-outline-secondary" href="<?= e(url('/results/annual', ['class_id' => $class['id'], 'print' => 1])) ?>" target="_blank" rel="noopener"><i class="bi bi-printer"></i> طباعة</a></div><?php endif; ?>
 </div>
 <form class="filters" method="get" action="<?= e(url('/results/annual')) ?>">
