@@ -1,0 +1,16 @@
+# ملاحظة: في المدرسة 1 أول معرّفات القسمين 1AF و1AC تلاميذ الاختبار الآلي، فخانتا tie/missing دقيقتان للمدرسة 2 فقط. الحالات الحدّية تُقرأ من أقسام المدرسة 2.
+checks ok=308 fail=0
+1      1AF        coef=6     sumMax=200   tie(rank =)=OK | missing pupil: avg=11.6 rank=14
+       annual (only term1 entered): decisions={"":27} ranked=0 | missing pupil annual=NULL rank=NULL
+1      6AF        coef=9     sumMax=200   tie(rank 1=1)=OK | missing pupil: avg=NULL rank=NULL
+       annual (only term1 entered): decisions={"":25} ranked=0 | missing pupil annual=NULL rank=NULL
+1      1AC        coef=27    sumMax=200   tie(rank 13=1)=NO | missing pupil: avg=12.81 rank=5
+       annual (only term1 entered): decisions={"ينتقل":24,"يعيد":3} ranked=27 | missing pupil annual=12.81 rank=5
+2      4AF        coef=9     sumMax=200   tie(rank 1=1)=OK | missing pupil: avg=NULL rank=NULL
+       annual (only term1 entered): decisions={"":25} ranked=0 | missing pupil annual=NULL rank=NULL
+2      3AC        coef=28    sumMax=220   tie(rank 1=1)=OK | missing pupil: avg=9.94 rank=NULL
+       annual (only term1 entered): decisions={"ينتقل":20,"يعيد":5} ranked=25 | missing pupil annual=9.94 rank=22
+2      1AL        coef=30    sumMax=240   tie(rank 1=1)=OK | missing pupil: avg=10.95 rank=NULL
+       annual (only term1 entered): decisions={"ينتقل":24,"يعيد":1} ranked=25 | missing pupil annual=10.95 rank=17
+
+checks ok=308 fail=0
