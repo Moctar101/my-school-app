@@ -10,7 +10,7 @@
       <div class="col-md-6"><label class="form-label">واتساب (بالرمز الدولي)</label><input class="form-control num" name="platform_whatsapp" dir="ltr" maxlength="40" placeholder="222XXXXXXXX" value="<?= e($s['platform_whatsapp']) ?>"></div>
       <div class="col-12"><label class="form-label">شعار المنصة</label>
         <div class="photo-field"><div class="photo-preview square" id="plogo"><img src="<?= e(url('/logo')) ?>" alt=""></div>
-          <input type="file" class="form-control w-auto" name="logo" accept="image/png,image/jpeg,image/webp" data-preview="plogo" aria-label="الشعار"></div></div>
+          <input type="file" class="form-control w-auto" name="logo" accept="image/png,image/jpeg,image/webp" data-keep-png data-preview="plogo" aria-label="الشعار"></div></div>
     </div>
   </fieldset>
   <fieldset>

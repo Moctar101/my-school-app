@@ -153,15 +153,86 @@
     requestAnimationFrame(function () { m.firstElementChild.style.width = v + '%'; });
   });
 
-  $$('input[type=file][data-preview]').forEach(function (inp) {
+  // ---------------- الصور: تصغير في المتصفح قبل الرفع ----------------
+  // صورة الهاتف (4000×3000، 4-8 م.ب) تُصغَّر إلى 1600 بكسل للضلع الأطول بصيغة JPEG جودة 0.85،
+  // فيصبح الرفع سريعاً على شبكة ضعيفة ولا تُرفض الصورة. فحص الخادم يبقى للحماية فقط.
+  var IMG_MAX = 1600, IMG_Q = 0.85;
+  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' م.ب' : Math.round(n / 1024) + ' ك.ب'; }
+  function loadImage(file) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function () { return createImageBitmap(file); });
+    }
+    return new Promise(function (ok, fail) {
+      var im = new Image();
+      im.onload = function () { ok(im); };
+      im.onerror = fail;
+      im.src = URL.createObjectURL(file);
+    });
+  }
+  function shrinkImage(file, keepPng) {
+    return loadImage(file).then(function (src) {
+      var w = src.width, h = src.height, png = keepPng && file.type === 'image/png';
+      var scale = Math.min(1, IMG_MAX / Math.max(w, h));
+      if (scale === 1 && (file.type === 'image/jpeg' || png) && file.size <= 1.5 * 1048576) return null;   // صغيرة أصلاً
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * scale));
+      c.height = Math.max(1, Math.round(h * scale));
+      var ctx = c.getContext('2d');
+      if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }   // خلفية بيضاء بدل الشفافية
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(src, 0, 0, c.width, c.height);
+      if (src.close) src.close();
+      return new Promise(function (ok) {
+        c.toBlob(function (blob) {
+          if (!blob) return ok(null);
+          var name = file.name.replace(/\.[^.]+$/, '') + (png ? '.png' : '.jpg');
+          ok({ file: new File([blob], name, { type: blob.type }), w: c.width, h: c.height, from: [w, h] });
+        }, png ? 'image/png' : 'image/jpeg', IMG_Q);
+      });
+    });
+  }
+  $$('input[type=file][accept*="image"]').forEach(function (inp) {
+    var note = document.createElement('div');
+    note.className = 'form-text img-note';
+    note.setAttribute('aria-live', 'polite');
+    inp.insertAdjacentElement('afterend', note);
     inp.addEventListener('change', function () {
-      var box = document.getElementById(inp.dataset.preview);
-      if (!box || !inp.files || !inp.files[0]) return;
-      var img = new Image();
-      img.alt = '';
-      img.src = URL.createObjectURL(inp.files[0]);
-      box.textContent = '';
-      box.appendChild(img);
+      var file = inp.files && inp.files[0];
+      var box = inp.dataset.preview ? document.getElementById(inp.dataset.preview) : null;
+      var buttons = inp.form ? $$('button[type=submit], button:not([type])', inp.form) : [];
+      function show(f) {
+        if (!box) return;
+        var img = new Image();
+        img.alt = '';
+        img.src = URL.createObjectURL(f);
+        box.textContent = '';
+        box.appendChild(img);
+      }
+      note.textContent = '';
+      if (!file || !/^image\//.test(file.type)) return;
+      inp.setAttribute('data-busy', '1');
+      buttons.forEach(function (b) { b.disabled = true; });   // لا إرسال قبل انتهاء التصغير
+      note.textContent = 'جارٍ تجهيز الصورة…';
+      shrinkImage(file, inp.hasAttribute('data-keep-png')).then(function (r) {
+        note.textContent = '';
+        if (r) {
+          try {
+            var dt = new DataTransfer();
+            dt.items.add(r.file);
+            inp.files = dt.files;
+            var dim = function (a, b) { var x = document.createElement('bdi'); x.dir = 'ltr'; x.textContent = a + '×' + b; return x; };
+            note.append('صُغّرت الصورة إلى ', dim(r.w, r.h), ' (كانت ', dim(r.from[0], r.from[1]),
+              ')، والحجم من ' + kb(file.size) + ' إلى ' + kb(r.file.size) + '.');
+          } catch (e) { /* متصفح قديم: تُرفع الصورة الأصلية ويتولاها الخادم */ }
+        }
+        show(inp.files[0]);
+      }).catch(function () {
+        note.textContent = 'تعذّر قراءة الصورة في المتصفح؛ ستُرفع كما هي.';
+        show(file);
+      }).then(function () {
+        inp.removeAttribute('data-busy');
+        buttons.forEach(function (b) { b.disabled = false; });
+      });
     });
   });
 

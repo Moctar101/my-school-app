@@ -19,7 +19,7 @@
         <label class="form-label">الشعار (Logo)</label>
         <div class="photo-field">
           <div class="photo-preview square" id="logoPreview"><img src="<?= e(url('/logo')) ?>" alt="الشعار الحالي"></div>
-          <div><input type="file" class="form-control" name="logo" accept="image/png,image/jpeg,image/webp" data-preview="logoPreview" aria-label="الشعار"><div class="form-text">يفضّل PNG بخلفية شفافة.</div></div>
+          <div><input type="file" class="form-control" name="logo" accept="image/png,image/jpeg,image/webp" data-keep-png data-preview="logoPreview" aria-label="الشعار"><div class="form-text">يفضّل PNG بخلفية شفافة.</div></div>
         </div>
       </div>
     </div>
