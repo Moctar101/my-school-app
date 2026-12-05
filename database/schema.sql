@@ -135,13 +135,14 @@ CREATE TABLE `attendance_students` (
   `school_id` INT NOT NULL,
   `student_id` INT NOT NULL,
   `date` DATE NOT NULL,
-  `period` VARCHAR(30) DEFAULT NULL,
+  `period` VARCHAR(30) NOT NULL DEFAULT '',
   `status` VARCHAR(10) NOT NULL DEFAULT 'absent',
   `subject_id` INT NULL,
   `note` VARCHAR(255) DEFAULT NULL,
   `recorded_by` INT DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`), KEY `idx_attendance_student` (`student_id`), KEY `idx_att_student_date` (`student_id`, `date`), KEY `idx_att_date` (`school_id`, `date`, `period`)
+  PRIMARY KEY (`id`), UNIQUE KEY `uq_att_student_period` (`student_id`, `date`, `period`),
+  KEY `idx_attendance_student` (`student_id`), KEY `idx_att_student_date` (`student_id`, `date`), KEY `idx_att_date` (`school_id`, `date`, `period`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `staff_attendance` (

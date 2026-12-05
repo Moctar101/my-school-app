@@ -12,7 +12,7 @@ namespace App\Core;
  */
 final class Migrator
 {
-    public const VERSION = 5;
+    public const VERSION = 6;
 
     public static function ensure(): void
     {
@@ -41,6 +41,7 @@ final class Migrator
             }
             self::v4();
             self::v5();
+            self::v6();
             @file_put_contents($marker, (string) self::VERSION, LOCK_EX);
             Logger::info('schema migrated to v' . self::VERSION);
         } finally {
@@ -100,6 +101,48 @@ final class Migrator
   `created_at` DATETIME NOT NULL,
   PRIMARY KEY (`id`), KEY `idx_gl_school` (`school_id`, `id`), KEY `idx_gl_student` (`school_id`, `student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
+
+    /**
+     * الإصدار 6 (المرحلة 1): قيد فريد للغياب (تلميذ، تاريخ، فترة).
+     * قبل إضافة القيد تُحذف التكرارات الموجودة وإلا فشلت الترقية:
+     *  - يبقى أحدث سجل (أكبر id) وهو ما كانت تعرضه صفحة التسجيل أصلاً.
+     *  - المحذوف يُنسخ أولاً إلى attendance_duplicates_backup (لا فقدان نهائي).
+     *  - الفترة الفارغة (NULL في بيانات قديمة) تصبح '' لأن القيد الفريد لا يمنع تكرار NULL.
+     */
+    private static function v6(): void
+    {
+        if (self::hasIndex('attendance_students', 'uq_att_student_period')) {
+            return;
+        }
+        DB::run("UPDATE `attendance_students` SET `period` = '' WHERE `period` IS NULL");
+        if (!self::columnNotNull('attendance_students', 'period')) {
+            DB::run("ALTER TABLE `attendance_students` MODIFY `period` VARCHAR(30) NOT NULL DEFAULT ''");
+        }
+        for ($attempt = 1; ; $attempt++) {
+            $dupes = 'SELECT a.id FROM `attendance_students` a JOIN `attendance_students` b
+                      ON b.student_id = a.student_id AND b.date = a.date AND b.period = a.period AND b.id > a.id';
+            // المعرّفات تُجمع في PHP ثم يُحذف بها (MySQL 8 يرفض DELETE بشرط فرعي على الجدول نفسه)
+            $ids = array_values(array_unique(array_map('intval', array_column(DB::all($dupes), 'id'))));
+            if ($ids) {
+                DB::run('CREATE TABLE IF NOT EXISTS `attendance_duplicates_backup` LIKE `attendance_students`');
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    $in = DB::placeholders($chunk);
+                    DB::run("INSERT IGNORE INTO `attendance_duplicates_backup` SELECT * FROM `attendance_students` WHERE id IN ($in)", $chunk);
+                    DB::run("DELETE FROM `attendance_students` WHERE id IN ($in)", $chunk);
+                }
+                Logger::info('v6: removed ' . count($ids) . ' duplicate attendance rows (copied to attendance_duplicates_backup)');
+            }
+            try {
+                DB::run('ALTER TABLE `attendance_students` ADD UNIQUE KEY `uq_att_student_period` (`student_id`, `date`, `period`)');
+                return;
+            } catch (\PDOException $e) {
+                // تكرار جديد أُدرج بين الحذف والقيد (طلب متزامن): نعيد مرة واحدة
+                if ($attempt >= 2) {
+                    throw $e;
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------

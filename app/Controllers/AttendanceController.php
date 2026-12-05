@@ -159,10 +159,13 @@ final class AttendanceController extends Controller
                     continue;
                 }
                 $note = is_string($notes[$stId] ?? null) ? mb_substr(trim($notes[$stId]), 0, 255) : '';
-                DB::insert('attendance_students', [
-                    'student_id' => $stId, 'date' => $d['date'], 'period' => $d['period'], 'status' => $st,
-                    'subject_id' => $subjectId ?: null, 'note' => $note ?: null, 'recorded_by' => Auth::id(),
-                ]);
+                // إدراج أو تحديث: القيد الفريد (تلميذ، تاريخ، فترة) يمنع التكرار حتى مع نقرتين متزامنتين
+                DB::run(
+                    'INSERT INTO attendance_students (school_id, student_id, date, period, status, subject_id, note, recorded_by)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE status = VALUES(status), subject_id = VALUES(subject_id), note = VALUES(note), recorded_by = VALUES(recorded_by)',
+                    [sid(), $stId, $d['date'], $d['period'], $st, $subjectId ?: null, $note ?: null, Auth::id()]
+                );
                 $counts[$st]++;
             }
         });

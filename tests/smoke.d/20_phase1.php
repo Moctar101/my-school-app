@@ -42,3 +42,11 @@ $admin->get('/results/log?student_id=' . $students[3]);
 check(str_contains($admin->last, '15.5 ← 14') || str_contains($admin->last, '15.50 ← 14'), 'صفحة السجل تعرض القديمة ← الجديدة');
 $surv->get('/results/log', 403);
 check(true, 'سجل النقاط للمدير فقط');
+
+echo "== المرحلة 1: الغياب بلا تكرار\n";
+$roll = ['class_id' => $primary['id'], 'date' => date('Y-m-d'), 'period' => 'اليوم كاملاً'];
+$surv->get('/attendance/roll?class_id=' . $primary['id']);
+$surv->post('/attendance/roll', $roll + ['status' => [$students[0] => 'absent', $students[1] => 'present']]);
+$surv->post('/attendance/roll', $roll + ['status' => [$students[0] => 'late', $students[1] => 'present']]);
+$rows = q('SELECT status FROM attendance_students WHERE student_id = ? AND date = ? AND period = ?', [$students[0], $roll['date'], $roll['period']]);
+check(count($rows) === 1 && $rows[0]['status'] === 'late', 'حفظ الحصة مرتين ⇒ سجل واحد بآخر حالة');
