@@ -433,7 +433,7 @@ thead .sticky-col, tfoot .sticky-col { background: var(--surface-2); }
   background: var(--gold); color: #1b1406; padding: .5rem 1.25rem; font-weight: 500; }
 .announce { background: var(--green-soft); color: var(--ink); }
 .status-dot { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; margin-inline-end: .35rem; vertical-align: middle; }
-.st-active { background: var(--green); } .st-pending { background: var(--gold); } .st-suspended { background: var(--muted); } .st-expired { background: var(--red); }
+.st-active { background: var(--green); } .st-pending { background: var(--gold); } .st-suspended { background: var(--muted); } .st-expired { background: var(--red); } .st-readonly { background: #e0702b; }
 .state-card { text-align: center; }
 .state-card > i { font-size: 2.6rem; display: block; margin-bottom: .5rem; color: var(--gold); }
 .mono-pass { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--surface-2); padding: .1rem .4rem; border-radius: 6px; direction: ltr; unicode-bidi: isolate; }

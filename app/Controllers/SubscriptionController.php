@@ -24,6 +24,7 @@ final class SubscriptionController extends Controller
             'price'     => Settings::platform('price_text', ''),
             'phone'     => Settings::platform('platform_phone', ''),
             'whatsapp'  => Settings::platform('platform_whatsapp', ''),
-        ], Tenant::state($school) === 'active' ? 'app' : 'auth');
+            'lockDate'  => Tenant::lockDate($school),
+        ], in_array(Tenant::state($school), ['active', 'readonly'], true) ? 'app' : 'auth');
     }
 }

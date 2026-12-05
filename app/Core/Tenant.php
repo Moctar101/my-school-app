@@ -57,7 +57,14 @@ final class Tenant
         return $dates ? max($dates) : '1970-01-01';
     }
 
-    /** حالة المدرسة: active | pending | suspended | expired */
+    /** بعد انتهاء الاشتراك: أيام «القراءة والتصدير» قبل القفل التام */
+    public const GRACE_DAYS = 30;
+
+    /**
+     * حالة المدرسة: active | readonly | pending | suspended | expired
+     *  readonly = انتهى الاشتراك منذ GRACE_DAYS يوماً أو أقل: تصفّح وطباعة وتصدير فقط، ولا أي تعديل.
+     *  expired  = بعد ذلك: قفل تام حتى التجديد (البيانات محفوظة).
+     */
     public static function state(?array $school): string
     {
         if (!$school) {
@@ -71,9 +78,22 @@ final class Tenant
         }
         $until = self::validUntil($school);
         if ($until !== null && $until < today()) {
-            return 'expired';
+            return self::lockDate($school) >= today() ? 'readonly' : 'expired';
         }
         return 'active';
+    }
+
+    /** آخر يوم في وضع القراءة فقط (null = غير محدود) */
+    public static function lockDate(array $school): ?string
+    {
+        $until = self::validUntil($school);
+        return $until === null ? null : date('Y-m-d', strtotime($until . ' +' . self::GRACE_DAYS . ' days'));
+    }
+
+    /** هل المدرسة الحالية في وضع القراءة فقط؟ (للقوالب: إخفاء أزرار التعديل وإظهار الشريط) */
+    public static function readOnly(): bool
+    {
+        return self::id() > 0 && !self::impersonating() && self::state(self::school()) === 'readonly';
     }
 
     public static function daysLeft(array $school): ?int

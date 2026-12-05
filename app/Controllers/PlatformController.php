@@ -30,7 +30,7 @@ final class PlatformController extends Controller
     public function dashboard(): void
     {
         $schools = DB::all('SELECT * FROM schools ORDER BY id DESC');
-        $byState = ['active' => 0, 'pending' => 0, 'suspended' => 0, 'expired' => 0];
+        $byState = ['active' => 0, 'readonly' => 0, 'pending' => 0, 'suspended' => 0, 'expired' => 0];
         $expiring = [];
         foreach ($schools as $s) {
             $st = $this->state($s);
@@ -96,7 +96,8 @@ final class PlatformController extends Controller
         }
         unset($r);
         if ($state !== '') {
-            $rows = array_values(array_filter($rows, static fn($r) => $r['state'] === $state));
+            // «منتهية» تشمل أيضاً من هي في مهلة القراءة فقط
+            $rows = array_values(array_filter($rows, static fn($r) => $r['state'] === $state || ($state === 'expired' && $r['state'] === 'readonly')));
         }
         if ($this->query('export') === '1') {
             Csv::download('schools', ['الرقم', 'المدرسة', 'المدينة', 'الهاتف', 'النوع', 'الحالة', 'صالح حتى', 'التلاميذ', 'تاريخ التسجيل'],

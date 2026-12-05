@@ -102,7 +102,11 @@ $mobile = $ownerMode ? [['/platform', 'bi-speedometer2', 'اللوحة'], ['/pla
     <?php if ($announcement !== '' && !$ownerMode): ?>
       <div class="alert alert-info announce" role="status"><i class="bi bi-megaphone"></i> <?= e($announcement) ?></div>
     <?php endif; ?>
-    <?php if (!$ownerMode && $daysLeft !== null && $daysLeft <= 7 && can([1])): ?>
+    <?php if (!$ownerMode && $school && App\Core\Tenant::readOnly()): ?>
+      <div class="alert alert-danger readonly-bar" role="status"><i class="bi bi-lock"></i>
+        <b>انتهى اشتراك المدرسة.</b> الحساب في وضع <b>القراءة والطباعة والتصدير فقط</b> حتى <b><?= e(date_ar(App\Core\Tenant::lockDate($school))) ?></b>، ثم يُقفل حتى التجديد. بياناتكم محفوظة كاملة.
+        <a href="<?= e(url('/subscription')) ?>">تجديد الاشتراك</a></div>
+    <?php elseif (!$ownerMode && $daysLeft !== null && $daysLeft <= 7 && can([1])): ?>
       <div class="alert alert-warning" role="status"><i class="bi bi-hourglass-split"></i>
         <?= $daysLeft > 0 ? 'ينتهي اشتراك المدرسة بعد ' . (int) $daysLeft . ' يوم.' : 'ينتهي اشتراك المدرسة اليوم.' ?>
         <a href="<?= e(url('/subscription')) ?>">تفاصيل التجديد</a></div>

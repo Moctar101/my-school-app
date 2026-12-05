@@ -16,7 +16,7 @@
 
 <div class="kpis">
   <a class="kpi kpi-good" href="<?= e(url('/platform/schools', ['state' => 'active'])) ?>"><span class="kpi-label">مدارس مفعّلة</span><span class="kpi-value"><?= num($byState['active']) ?></span><span class="kpi-foot">نشطة اليوم: <?= num($activeToday) ?></span></a>
-  <a class="kpi <?= $byState['expired'] ? 'kpi-alert' : '' ?>" href="<?= e(url('/platform/schools', ['state' => 'expired'])) ?>"><span class="kpi-label">اشتراكات منتهية</span><span class="kpi-value"><?= num($byState['expired']) ?></span><span class="kpi-foot">موقوفة: <?= num($byState['suspended']) ?></span></a>
+  <a class="kpi <?= $byState['expired'] + $byState['readonly'] ? 'kpi-alert' : '' ?>" href="<?= e(url('/platform/schools', ['state' => 'expired'])) ?>"><span class="kpi-label">اشتراكات منتهية</span><span class="kpi-value"><?= num($byState['expired'] + $byState['readonly']) ?></span><span class="kpi-foot">منها قراءة فقط: <?= num($byState['readonly']) ?> · موقوفة: <?= num($byState['suspended']) ?></span></a>
   <a class="kpi" href="<?= e(url('/platform/subscriptions')) ?>"><span class="kpi-label">إيرادات هذا الشهر</span><span class="kpi-value"><?= money($revenueMonth, false) ?></span><span class="kpi-foot">منذ بداية السنة: <?= money($revenueYear, false) ?></span></a>
   <a class="kpi <?= $errors24h ? 'kpi-alert' : '' ?>" href="<?= e(url('/platform/logs')) ?>"><span class="kpi-label">أخطاء آخر 24 ساعة</span><span class="kpi-value"><?= num($errors24h) ?></span><span class="kpi-foot">محاولات دخول فاشلة: <?= num($failed24h) ?></span></a>
 </div>

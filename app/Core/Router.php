@@ -128,7 +128,24 @@ final class Router
         // حالة المدرسة: قيد المراجعة / موقوفة / انتهى الاشتراك
         if (Tenant::id() > 0 && !Tenant::impersonating() && !in_array($path, self::STATE_FREE, true)) {
             $state = Tenant::state(Tenant::school());
-            if ($state !== 'active') {
+            if ($state === 'readonly') {
+                // انتهى الاشتراك حديثاً: القراءة والطباعة والتصدير مسموحة (كل طلبات GET)، وأي تعديل (POST) مرفوض
+                if ($method !== 'GET' && $method !== 'HEAD') {
+                    $msg = 'انتهى اشتراك المدرسة: الحساب في وضع القراءة والتصدير فقط حتى ' . date_ar(Tenant::lockDate(Tenant::school()))
+                        . '. جدّد الاشتراك لاستئناف التعديل.';
+                    if (is_ajax()) {
+                        self::json(['ok' => false, 'message' => $msg], 403);
+                    }
+                    Session::flash('warning', $msg);
+                    $ref = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+                    $host = explode(':', (string) ($_SERVER['HTTP_HOST'] ?? ''))[0];
+                    $back = ($ref !== '' && parse_url($ref, PHP_URL_HOST) === $host)
+                        ? (string) (parse_url($ref, PHP_URL_PATH) ?? '/') . (($q = parse_url($ref, PHP_URL_QUERY)) ? '?' . $q : '')
+                        : url('/');
+                    header('Location: ' . $back, true, 303);
+                    exit;
+                }
+            } elseif ($state !== 'active') {
                 if (is_ajax()) {
                     self::json(['ok' => false, 'message' => 'حساب المدرسة غير مفعّل حالياً.'], 403);
                 }
