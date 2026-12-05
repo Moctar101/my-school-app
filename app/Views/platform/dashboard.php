@@ -5,7 +5,8 @@
     <p class="today-sub"><?= num($total) ?> مدرسة · <?= num($students) ?> تلميذ · <?= num($users) ?> مستخدم نشط</p>
   </div>
   <div class="today-actions">
-    <a href="<?= e(url('/platform/schools', ['state' => 'pending'])) ?>" class="btn <?= $byState['pending'] ? 'btn-warning' : 'btn-light' ?>"><i class="bi bi-hourglass-split"></i> طلبات التفعيل (<?= (int) $byState['pending'] ?>)</a>
+    <?php if ($byState['pending']): ?>
+    <a href="<?= e(url('/platform/schools', ['state' => 'pending'])) ?>" class="btn <?= $byState['pending'] ? 'btn-warning' : 'btn-light' ?>"><i class="bi bi-hourglass-split"></i> طلبات التفعيل (<?= (int) $byState['pending'] ?>)</a><?php endif; ?>
     <a href="<?= e(url('/platform/settings')) ?>" class="btn btn-light"><i class="bi bi-sliders"></i> الإعدادات</a>
   </div>
 </section>
@@ -23,14 +24,18 @@
 
 <div class="grid-2">
   <section class="panel">
-    <header class="panel-head"><h2>طلبات تنتظر التفعيل</h2><a class="small" href="<?= e(url('/platform/schools', ['state' => 'pending'])) ?>">الكل</a></header>
-    <?php if (!$pending): ?><p class="text-body-secondary mb-0">لا طلبات جديدة.</p><?php else: ?>
+    <header class="panel-head"><h2>تسجيلات جديدة</h2><a class="small" href="<?= e(url('/platform/schools')) ?>">الكل</a></header>
+    <?php if (!$pending): ?><p class="text-body-secondary mb-0">لا تسجيلات خلال 14 يوماً.</p><?php else: ?>
       <ul class="feed">
         <?php foreach (array_slice($pending, 0, 8) as $s): ?>
           <li>
             <span class="avatar sm"><?= e(initials($s['name'])) ?></span>
             <span class="feed-main"><a href="<?= e(url('/platform/schools/' . $s['id'])) ?>"><strong><?= e($s['name']) ?></strong></a><small><?= e($s['city']) ?> · <?= e(App\Models\Curriculum::STAGES[$s['stage']] ?? '') ?> · <?= e(date_ar($s['created_at'])) ?></small></span>
-            <form method="post" action="<?= e(url('/platform/schools/' . $s['id'] . '/activate')) ?>"><?= csrf_field() ?><button class="btn btn-sm btn-primary">تفعيل</button></form>
+            <?php if ($s['status'] === 'active'): ?>
+              <form method="post" action="<?= e(url('/platform/schools/' . $s['id'] . '/suspend')) ?>" data-confirm="إيقاف «<?= e($s['name']) ?>»؟"><?= csrf_field() ?><button class="btn btn-sm btn-outline-danger">إيقاف</button></form>
+            <?php elseif ($s['status'] !== 'suspended'): ?>
+              <form method="post" action="<?= e(url('/platform/schools/' . $s['id'] . '/activate')) ?>"><?= csrf_field() ?><button class="btn btn-sm btn-primary">تفعيل</button></form>
+            <?php else: ?><span class="chip chip-muted">موقوفة</span><?php endif; ?>
           </li>
         <?php endforeach; ?>
       </ul>

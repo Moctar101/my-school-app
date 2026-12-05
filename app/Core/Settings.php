@@ -41,7 +41,7 @@ final class Settings
         'platform_phone'      => '',
         'platform_whatsapp'   => '',
         'platform_email'      => '',
-        'trial_days'          => '30',
+        'trial_days'          => '14',
         'price_text'          => '',
         'registration_open'   => '1',
         'maintenance'         => '0',

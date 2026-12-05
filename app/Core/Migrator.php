@@ -12,7 +12,7 @@ namespace App\Core;
  */
 final class Migrator
 {
-    public const VERSION = 6;
+    public const VERSION = 7;
 
     public static function ensure(): void
     {
@@ -42,6 +42,7 @@ final class Migrator
             self::v4();
             self::v5();
             self::v6();
+            self::v7();
             @file_put_contents($marker, (string) self::VERSION, LOCK_EX);
             Logger::info('schema migrated to v' . self::VERSION);
         } finally {
@@ -143,6 +144,15 @@ final class Migrator
                 }
             }
         }
+    }
+
+    /**
+     * الإصدار 7 (المرحلة 1): التسجيل يُفعَّل فوراً بتجربة 14 يوماً.
+     * تُغيَّر القيمة فقط إن بقيت على الافتراضي القديم (30)؛ قيمة اختارها المالك بنفسه لا تُمس.
+     */
+    private static function v7(): void
+    {
+        DB::run("UPDATE `settings` SET `setting_value` = '14' WHERE `school_id` = 0 AND `setting_key` = 'trial_days' AND `setting_value` = '30'");
     }
 
     // ------------------------------------------------------------------

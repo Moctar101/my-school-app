@@ -135,13 +135,24 @@ try {
     $admin->post('/register', ['school_name' => 'مدرسة النجاح الحرة', 'stage' => 'both', 'city' => 'نواكشوط', 'phone' => '22334455',
         'full_name' => 'محمد المدير', 'username' => 'najah', 'password' => 'Madrasa2026x', 'password_confirmation' => 'Madrasa2026x', 'terms' => '1']);
     $schoolId = (int) q("SELECT id FROM schools WHERE name = 'مدرسة النجاح الحرة'")[0]['id'];
-    check($schoolId > 0, 'المدرسة مسجلة بانتظار التفعيل');
-    $owner->get('/platform/schools/' . $schoolId);
-    $owner->post('/platform/schools/' . $schoolId . '/activate', []);
-    check(q('SELECT status FROM schools WHERE id = ?', [$schoolId])[0]['status'] === 'active', 'المالك فعّل المدرسة');
-
+    $sch = q('SELECT status, trial_ends, activated_at FROM schools WHERE id = ?', [$schoolId])[0] ?? [];
+    check($schoolId > 0 && $sch['status'] === 'active' && $sch['activated_at'] !== null, 'المدرسة مفعّلة فور التسجيل');
+    check($sch['trial_ends'] === date('Y-m-d', strtotime('+14 days')), 'فترة تجريبية 14 يوماً (' . $sch['trial_ends'] . ')');
+    $admin->follow();
+    check(str_contains($admin->last, 'فترة تجريبية مجانية 14 يوماً'), 'رسالة التسجيل تذكر الفترة التجريبية');
+    // المالك يرى التسجيل الجديد ويستطيع إيقافه ثم إعادة تفعيله
+    $owner->get('/platform');
+    check(str_contains($owner->last, 'مدرسة النجاح الحرة') && str_contains($owner->last, '/suspend'), 'التسجيل الجديد في لوحة المنصة مع زر الإيقاف');
+    $owner->post('/platform/schools/' . $schoolId . '/suspend', []);
+    check(q('SELECT status FROM schools WHERE id = ?', [$schoolId])[0]['status'] === 'suspended', 'المالك أوقف المدرسة');
     $admin->get('/login');
-    $admin->post('/login', ['username' => 'najah', 'password' => 'Madrasa2026x']);
+    $admin->post('/login', ['username' => 'najah', 'password' => 'Madrasa2026x'], 0);
+    $admin->get('/', 0);
+    check($admin->code === 403, 'مدرسة موقوفة ⇒ لا دخول للوحة (' . $admin->code . ')');
+    $owner->post('/platform/schools/' . $schoolId . '/activate', []);
+    $sch2 = q('SELECT status, trial_ends FROM schools WHERE id = ?', [$schoolId])[0];
+    check($sch2['status'] === 'active' && $sch2['trial_ends'] === $sch['trial_ends'], 'إعادة التفعيل لا تمدد التجربة');
+
     $admin->get('/');
     check(str_contains($admin->last, 'مدرسة النجاح الحرة'), 'لوحة المدرسة تعمل');
 

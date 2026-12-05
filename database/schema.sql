@@ -280,5 +280,5 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 INSERT INTO `roles` (`id`, `name`) VALUES (1, 'admin'), (2, 'observer'), (3, 'accountant'), (9, 'owner');
 INSERT INTO `settings` (`school_id`, `setting_key`, `setting_value`) VALUES
-  (0, 'platform_name', 'منصة تسيير المدارس'), (0, 'trial_days', '30'), (0, 'registration_open', '1');
+  (0, 'platform_name', 'منصة تسيير المدارس'), (0, 'trial_days', '14'), (0, 'registration_open', '1');
 -- بعد التنفيذ: ضع setup_key في config.php ثم افتح /setup لإنشاء حساب مالك المنصة.
