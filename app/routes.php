@@ -101,6 +101,7 @@ $router->get('/results/entry', [C\ResultController::class, 'entry'], STAFF);
 $router->post('/results/entry', [C\ResultController::class, 'saveEntry'], STAFF);
 $router->get('/results/log', [C\ResultController::class, 'log'], ADMIN);
 $router->get('/results/transcript/{id}', [C\ResultController::class, 'transcript'], STAFF);
+$router->get('/results/transcripts', [C\ResultController::class, 'classTranscripts'], STAFF);
 
 // الرسوم
 $router->get('/payments', [C\PaymentController::class, 'index'], FINANCE);
@@ -117,6 +118,8 @@ $router->get('/api/students/{id}/paid', [C\PaymentController::class, 'apiPaid'],
 // المصاريف والرواتب
 $router->get('/expenses', [C\ExpenseController::class, 'index'], FINANCE);
 $router->post('/expenses', [C\ExpenseController::class, 'store'], FINANCE);
+$router->post('/expenses/categories', [C\ExpenseController::class, 'addCategory'], FINANCE);
+$router->post('/expenses/categories/{id}/delete', [C\ExpenseController::class, 'deleteCategory'], FINANCE);
 $router->get('/expenses/export', [C\ExpenseController::class, 'export'], FINANCE);
 $router->post('/expenses/{id}', [C\ExpenseController::class, 'update'], FINANCE);
 $router->post('/expenses/{id}/delete', [C\ExpenseController::class, 'destroy'], FINANCE);

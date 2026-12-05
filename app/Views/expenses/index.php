@@ -61,12 +61,24 @@
         <?php endforeach; ?>
       </ul>
     <?php endif; ?>
+    <h2 class="h6 fw-bold mt-4">التصنيفات</h2>
+    <ul class="cat-list">
+      <?php foreach ($catRows as $c): ?>
+        <li><span><?= e($c['name']) ?></span>
+          <?php if ((int) $c['used'] === 0): ?>
+            <form method="post" action="<?= e(url('/expenses/categories/' . $c['id'] . '/delete')) ?>" data-confirm="حذف التصنيف «<?= e($c['name']) ?>»؟"><?= csrf_field() ?><button class="btn btn-sm btn-link text-danger p-0" title="حذف" aria-label="حذف <?= e($c['name']) ?>"><i class="bi bi-x-lg"></i></button></form>
+          <?php else: ?><small class="text-muted num"><?= (int) $c['used'] ?></small><?php endif; ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+    <form method="post" action="<?= e(url('/expenses/categories')) ?>" class="d-flex gap-2 mt-2">
+      <?= csrf_field() ?>
+      <input class="form-control form-control-sm" name="name" maxlength="50" required placeholder="تصنيف جديد" aria-label="تصنيف جديد">
+      <button class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-plus"></i> إضافة</button>
+    </form>
   </aside>
 </div>
 
-<datalist id="expenseCategories">
-  <?php foreach (array_unique(array_merge($categories, ['كهرباء', 'ماء', 'إيجار', 'لوازم مدرسية', 'صيانة', 'نقل', 'اتصالات', 'تنظيف'])) as $c): ?><option value="<?= e($c) ?>"><?php endforeach; ?>
-</datalist>
 <div class="modal fade" id="expenseModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="post" data-modal-form>
     <?= csrf_field() ?>
@@ -75,7 +87,11 @@
       <div class="row g-3">
         <div class="col-6"><label class="form-label">المبلغ (أوقية)</label><input class="form-control num" type="number" name="amount" min="1" step="1" required></div>
         <div class="col-6"><label class="form-label">التاريخ</label><input class="form-control" type="date" name="date" required></div>
-        <div class="col-12"><label class="form-label">التصنيف</label><input class="form-control" name="category" list="expenseCategories" maxlength="50" required></div>
+        <div class="col-12"><label class="form-label">التصنيف</label>
+          <select class="form-select" name="category" required>
+            <?php foreach ($categories as $c): ?><option value="<?= e($c) ?>"><?= e($c) ?></option><?php endforeach; ?>
+          </select>
+          <div class="form-text">لتصنيف غير موجود: أضفه من قائمة «التصنيفات».</div></div>
         <div class="col-12"><label class="form-label">ملاحظات</label><textarea class="form-control" name="note" rows="2" maxlength="255"></textarea></div>
       </div>
     </div>

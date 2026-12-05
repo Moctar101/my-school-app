@@ -7,11 +7,13 @@ $fmt = static fn($v) => $v === null ? '' : num($v, 2);
 $sumCoef = 0;
 $sumProd = 0;
 ?>
+<?php if (empty($bulk)): ?>
 <div class="no-print term-switch">
   <?php foreach (Result::TERMS as $t => $tl): ?>
     <a class="pbtn<?= $t === $term ? ' primary' : '' ?>" href="<?= e(url('/results/transcript/' . $student['id'], ['term' => $t, 'year_id' => $class['school_year_id']])) ?>">الفصل <?= e($tl) ?></a>
   <?php endforeach; ?>
 </div>
+<?php endif; ?>
 <div class="sheet transcript">
   <div class="tr-frame">
     <table class="tr-head"><tr>

@@ -31,5 +31,5 @@ $cell = static fn(array $c, string $k) => isset($c[$k]) ? $c[$k]['n'] : 0;
     <?php endforeach; ?></tbody>
   </table>
 </div>
-<p class="small text-body-secondary mt-2">الصفوف المظللة: 4 غيابات غير مبررة أو أكثر في الشهر. الأرقام تعدّ الحصص/الفترات المسجلة.</p>
+<p class="small text-body-secondary mt-2">الأسطر المظللة: 4 غيابات غير مبررة أو أكثر في الشهر. الأرقام تعدّ الحصص/الفترات المسجلة.</p>
 <?php endif; ?>

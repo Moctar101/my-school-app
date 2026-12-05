@@ -22,6 +22,17 @@ final class DashboardController extends Controller
         $yearId = (int) ($year['id'] ?? 0);
         $today = today();
         $data = ['pageTitle' => 'الرئيسية', 'year' => $year, 'today' => $today];
+        // بنية المدرسة: الأساتذة والأقسام والمواد المدرَّسة هذه السنة
+        $data['counts'] = [
+            'teachers' => (int) DB::value("SELECT COUNT(*) FROM employees WHERE school_id = ? AND role = 'teacher' AND archived_at IS NULL", [sid()]),
+            'classes'  => (int) DB::value('SELECT COUNT(*) FROM classes WHERE school_id = ? AND school_year_id = ?', [sid(), $yearId]),
+            'subjects' => (int) DB::value(
+                "SELECT COUNT(DISTINCT sp.subject_id) FROM subject_plans sp JOIN classes c ON c.school_id = sp.school_id AND c.level_code = sp.level_code
+                   AND COALESCE(sp.series, '') = COALESCE(c.series, '') WHERE sp.school_id = ? AND c.school_year_id = ?",
+                [sid(), $yearId]
+            ),
+            'accounts' => (int) DB::value('SELECT COUNT(*) FROM users WHERE school_id = ? AND role_id = 4 AND is_active = 1', [sid()]),
+        ];
 
         if (can([Auth::ADMIN, Auth::OBSERVER])) {
             $data['students'] = Student::stats($yearId);

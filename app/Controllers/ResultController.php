@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Audit;
 use App\Core\Controller;
 use App\Core\DB;
+use App\Core\View;
 use App\Models\ClassRoom;
 use App\Models\Curriculum;
 use App\Models\Result;
@@ -275,21 +276,35 @@ final class ResultController extends Controller
         $yearId = $this->queryInt('year_id', (int) ($student['school_year_id'] ?? 0));
         $enr = Student::enrollment($id, $yearId) ?? $this->notFound('التلميذ غير مسجل في تلك السنة.');
         $class = ClassRoom::find((int) $enr['class_id']) ?? $this->notFound();
-        $year = \App\Models\SchoolYear::find($yearId);
         $term = Result::term($this->query('term')) ?? 1;
-        $termData = [];
-        $current = null;
+        $sheets = self::sheets($class);
+        $data = self::transcriptData($student, (int) $enr['id'], $class, $term, $sheets);
+        $this->view($sheets[$term]['primary'] ? 'results/transcript' : 'results/bulletin', $data, 'print');
+    }
+
+    /** كشوف القسم للفصول الثلاثة (تُحسب مرة واحدة) */
+    private static function sheets(array $class): array
+    {
+        $out = [];
         foreach (array_keys(Result::TERMS) as $t) {
-            $sheet = Result::classSheet($class, $t);
+            $out[$t] = Result::classSheet($class, $t);
+        }
+        return $out;
+    }
+
+    /** بيانات كشف تلميذ واحد من كشوف قسمه */
+    private static function transcriptData(array $student, int $enrollmentId, array $class, int $term, array $sheets): array
+    {
+        $id = (int) $student['id'];
+        $termData = [];
+        foreach ($sheets as $t => $sheet) {
             foreach ($sheet['rows'] as $row) {
                 if ((int) $row['student']['id'] === $id) {
                     $termData[$t] = $row + ['count' => count(array_filter($sheet['rows'], static fn($r) => $r['avg'] !== null && !$r['incomplete']))];
                 }
             }
-            if ($t === $term) {
-                $current = $sheet;
-            }
         }
+        $current = $sheets[$term];
         // نفس قاعدة النتائج السنوية: لا معدل عام ولا قرار قبل اكتمال الفصول الثلاثة
         $general = Result::annualAverage(Result::completeOnly(
             array_map(static fn($r) => $r['avg'], $termData),
@@ -298,14 +313,37 @@ final class ResultController extends Controller
         // غيابات تلك السنة الدراسية فقط (الغياب مرتبط بالتسجيل السنوي)
         $absences = (int) DB::value(
             "SELECT COUNT(*) FROM attendance_students WHERE enrollment_id = ? AND school_id = ? AND status <> 'late'",
-            [(int) $enr['id'], sid()]
+            [$enrollmentId, sid()]
         );
-        $this->view($current['primary'] ? 'results/transcript' : 'results/bulletin', [
+        $year = \App\Models\SchoolYear::find((int) $class['school_year_id']);
+        return [
             'pageTitle' => 'كشف درجات ' . $student['full_name'], 'student' => $student, 'class' => $class, 'term' => $term,
             'sheet' => $current, 'termData' => $termData, 'mine' => $termData[$term] ?? null, 'general' => $general,
             'absences' => $absences, 'yearName' => $year['name'] ?? '',
             'showAnnual' => $term === 3, 'pass' => $current['pass'],
             'decision' => Result::decision($general, (float) $current['pass']),
+        ];
+    }
+
+    /** كل كشوف القسم دفعة واحدة للطباعة (صفحة لكل تلميذ) */
+    public function classTranscripts(): void
+    {
+        $class = ClassRoom::find($this->queryInt('class_id')) ?? $this->notFound('القسم غير موجود.');
+        $term = Result::term($this->query('term')) ?? 1;
+        @set_time_limit(60);
+        $sheets = self::sheets($class);
+        $view = $sheets[$term]['primary'] ? 'results/transcript' : 'results/bulletin';
+        $pages = [];
+        foreach ($sheets[$term]['rows'] as $row) {
+            $st = $row['student'];
+            $student = Student::find((int) $st['id']);
+            if ($student) {
+                $pages[] = View::capture($view, self::transcriptData($student, (int) $st['enrollment_id'], $class, $term, $sheets) + ['bulk' => true]);
+            }
+        }
+        $this->view('results/transcripts_class', [
+            'pageTitle' => 'كشوف ' . $class['name'] . ' — الفصل ' . term_label($term), 'class' => $class, 'term' => $term,
+            'pages' => $pages, 'backUrl' => url('/results', ['class_id' => $class['id'], 'term' => $term]),
         ], 'print');
     }
 }

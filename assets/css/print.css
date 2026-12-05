@@ -89,3 +89,8 @@ body { margin: 0; background: #e9eeeb; color: #111; font-family: "IBM Plex Sans 
 .statement-sum { margin: .8rem 0; font-size: 1.05em; }
 .doc-h2 { font-size: 1em; margin: 1.2rem 0 .4rem; }
 @media print { .st { border: 1px solid #999; background: none !important; color: #000 !important; } }
+
+/* كل كشوف القسم: صفحة لكل تلميذ */
+.page-break { break-after: page; page-break-after: always; }
+.pbtn-note { align-self: center; color: #5b6a64; font-size: .9rem; }
+@media print { .bulk-page .sheet { margin: 0; } }

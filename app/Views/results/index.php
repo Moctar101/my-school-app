@@ -10,7 +10,8 @@ $fmt = static fn($v) => $v === null ? '—' : num($v, $v == (int) $v ? 0 : 2);
       <?= $sheet && !$sheet['primary'] ? 'معدل المادة = (معدل الفرضين + الامتحان × ' . num($sheet['weight'], 1) . ') ÷ ' . num(1 + $sheet['weight'], 1) . ' · المعدل بالضوارب من 20' : 'المعدل = المجموع ÷ مجموع الدرجات القصوى × ' . e($sheet['scale'] ?? 20) ?></p>
   </div>
   <div class="page-actions">
-    <?php if ($class): ?><a class="btn btn-outline-secondary" href="<?= e(url('/results', $q + ['print' => 1])) ?>" target="_blank" rel="noopener"><i class="bi bi-printer"></i><span class="d-none d-sm-inline"> طباعة</span></a><?php endif; ?>
+    <?php if ($class): ?><a class="btn btn-outline-secondary" href="<?= e(url('/results', $q + ['print' => 1])) ?>" target="_blank" rel="noopener"><i class="bi bi-printer"></i><span class="d-none d-sm-inline"> طباعة الكشف</span></a>
+      <a class="btn btn-outline-secondary" href="<?= e(url('/results/transcripts', $q)) ?>" target="_blank" rel="noopener" title="كشف كل تلميذ في صفحة"><i class="bi bi-files"></i><span class="d-none d-sm-inline"> كل كشوف التلاميذ</span></a><?php endif; ?>
     <?php if (can([1])): ?><a class="btn btn-outline-secondary" href="<?= e(url('/results/log', ['class_id' => $class['id'] ?? null])) ?>" title="سجل تعديل النقاط"><i class="bi bi-clock-history"></i><span class="d-none d-sm-inline"> سجل التعديلات</span></a><?php endif; ?>
     <a class="btn btn-outline-secondary" href="<?= e(url('/results/annual', ['class_id' => $class['id'] ?? null])) ?>"><i class="bi bi-trophy"></i><span class="d-none d-sm-inline"> السنوي</span></a>
     <a class="btn btn-primary" href="<?= e(url('/results/entry', $q)) ?>"><i class="bi bi-pencil-square"></i> إدخال الدرجات</a>

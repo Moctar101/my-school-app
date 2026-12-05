@@ -534,3 +534,15 @@ progress { height: .7rem; accent-color: var(--green, #1a6b50); }
 .absentees ul li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .5rem 0; border-top: 1px solid var(--line); }
 .filters select[name="a"] { flex: 1 1 100%; max-width: none; }
 @media (min-width: 768px) { .filters select[name="a"] { flex: 2 1 320px; } }
+
+/* ---------- لوحة: بنية المدرسة ---------- */
+.counts-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: -.25rem 0 1rem; }
+.counts-strip a { display: flex; align-items: center; gap: .5rem; padding: .65rem .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; min-width: 0; }
+.counts-strip a:hover { border-color: var(--green); }
+.counts-strip i { color: var(--green); font-size: 1.1rem; }
+.counts-strip b { font-size: 1.2rem; }
+.counts-strip span { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 575.98px) { .counts-strip a { flex-direction: column; gap: 0; text-align: center; padding: .5rem .3rem; } .counts-strip i { display: none; } }
+.cat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.cat-list li { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; }
+.cat-list form { display: inline; }

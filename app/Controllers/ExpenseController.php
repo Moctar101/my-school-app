@@ -61,7 +61,40 @@ final class ExpenseController extends Controller
             'total'      => (float) DB::value("SELECT COALESCE(SUM(e.amount),0) $from WHERE $w", $p),
             'byCategory' => DB::all("SELECT COALESCE(ec.name,'') AS category, SUM(e.amount) AS total $from WHERE $w GROUP BY ec.name ORDER BY total DESC", $p),
             'categories' => array_column(DB::all('SELECT name FROM expense_categories WHERE school_id = ? ORDER BY display_order, name', [sid()]), 'name'),
+            'catRows'    => DB::all('SELECT ec.id, ec.name, (SELECT COUNT(*) FROM expenses x WHERE x.category_id = ec.id) AS used
+                                     FROM expense_categories ec WHERE ec.school_id = ? ORDER BY ec.display_order, ec.name', [sid()]),
         ]);
+    }
+
+    /** إضافة تصنيف مصاريف إلى القائمة الجاهزة */
+    public function addCategory(): void
+    {
+        $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($_POST['name'] ?? '')));
+        if ($name === '' || mb_strlen($name) > 50) {
+            $this->flash('danger', 'اكتب اسم التصنيف (50 حرفاً على الأكثر).');
+            $this->redirect('/expenses');
+        }
+        $exists = (int) DB::value('SELECT COUNT(*) FROM expense_categories WHERE school_id = ? AND name = ?', [sid(), $name]) > 0;
+        $id = self::categoryId($name);
+        if (!$exists) {
+            Audit::log('create', 'expense', $id, ['category' => $name]);
+        }
+        $this->flash($exists ? 'info' : 'success', $exists ? "التصنيف «{$name}» موجود." : "أُضيف التصنيف «{$name}».");
+        $this->redirect('/expenses');
+    }
+
+    /** حذف تصنيف غير مستعمل */
+    public function deleteCategory(int $id): void
+    {
+        $c = DB::one('SELECT * FROM expense_categories WHERE id = ? AND school_id = ?', [$id, sid()]) ?? $this->notFound();
+        if ((int) DB::value('SELECT COUNT(*) FROM expenses WHERE category_id = ? AND school_id = ?', [$id, sid()]) > 0) {
+            $this->flash('danger', "التصنيف «{$c['name']}» مستعمل في مصاريف مسجّلة ولا يُحذف.");
+            $this->redirect('/expenses');
+        }
+        DB::run('DELETE FROM expense_categories WHERE id = ? AND school_id = ?', [$id, sid()]);
+        Audit::log('delete', 'expense', $id, ['category' => $c['name']]);
+        $this->flash('success', "حُذف التصنيف «{$c['name']}».");
+        $this->redirect('/expenses');
     }
 
     private function validated(): array

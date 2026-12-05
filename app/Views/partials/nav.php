@@ -46,7 +46,7 @@ return [
     ]],
     ['group' => 'النتائج', 'items' => [
         ['/results/entry', 'bi-pencil-square', 'إدخال الدرجات', $staff],
-        ['/results', 'bi-award', 'كشوف الفصول', $staff],
+        ['/results', 'bi-award', 'كشوف النتائج', $staff],
         ['/results/annual', 'bi-trophy', 'النتائج السنوية', $staff],
     ]],
     ['group' => 'المالية', 'items' => [
