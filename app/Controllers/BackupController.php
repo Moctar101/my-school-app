@@ -33,7 +33,7 @@ final class BackupController extends Controller
         foreach (School::DATA_TABLES as $t) {
             $counts[$t] = (int) DB::value("SELECT COUNT(*) FROM `$t` WHERE school_id = ?", [sid()]);
         }
-        $this->view('backup/index', ['pageTitle' => 'النسخة الاحتياطية', 'counts' => $counts, 'labels' => self::LABELS, 'zip' => class_exists(\ZipArchive::class)]);
+        $this->view('backup/index', ['pageTitle' => 'النسخة الاحتياطية', 'counts' => $counts, 'labels' => self::LABELS, 'zip' => \App\Core\Spreadsheet::zip()]);
     }
 
     public function download(): void

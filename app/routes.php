@@ -193,5 +193,6 @@ $router->post('/platform/users/{id}/toggle', [C\PlatformController::class, 'togg
 $router->get('/platform/settings', [C\PlatformController::class, 'settings'], OWNER);
 $router->post('/platform/settings', [C\PlatformController::class, 'saveSettings'], OWNER);
 $router->get('/platform/logs', [C\PlatformController::class, 'logs'], OWNER);
+$router->get('/platform/system', [C\SystemController::class, 'index'], OWNER);
 $router->post('/platform/logs/clear', [C\PlatformController::class, 'clearLogs'], OWNER);
 $router->get('/platform/audit', [C\PlatformController::class, 'audit'], OWNER);

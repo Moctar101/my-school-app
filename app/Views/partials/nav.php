@@ -15,6 +15,7 @@ if (App\Core\Auth::isOwner() && !App\Core\Tenant::impersonating()) {
         ['group' => 'النظام', 'items' => [
             ['/platform/settings', 'bi-sliders', 'إعدادات المنصة', [9]],
             ['/platform/logs', 'bi-bug', 'الأخطاء والسجل', [9]],
+            ['/platform/system', 'bi-cpu', 'تشخيص الخادم', [9]],
             ['/platform/audit', 'bi-activity', 'سجل النشاط العام', [9]],
         ]],
     ];

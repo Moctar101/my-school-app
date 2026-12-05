@@ -72,7 +72,7 @@ final class Backup
             @mkdir($dir, 0775, true);
         }
         $base = 'backup-' . preg_replace('/[^a-z0-9\-]/', '', (string) $data['school']['code']) . '-' . date('Y-m-d');
-        if (class_exists(\ZipArchive::class)) {
+        if (\App\Core\Spreadsheet::zip()) {
             $tmp = $dir . '/' . bin2hex(random_bytes(8)) . '.zip';
             $zip = new \ZipArchive();
             $zip->open($tmp, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
@@ -101,7 +101,7 @@ final class Backup
         $head = (string) file_get_contents($path, false, null, 0, 4);
         $files = [];
         if (str_starts_with($head, "PK\x03\x04")) {
-            if (!class_exists(\ZipArchive::class)) {
+            if (!\App\Core\Spreadsheet::zip()) {
                 throw new \RuntimeException('الخادم لا يدعم ملفات ZIP.');
             }
             $zip = new \ZipArchive();

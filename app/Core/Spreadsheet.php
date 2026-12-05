@@ -30,7 +30,16 @@ final class Spreadsheet
 
     public static function xlsxAvailable(): bool
     {
-        return class_exists(\ZipArchive::class);
+        return self::zip();
+    }
+
+    /**
+     * ZipArchive متوفر؟ (بعض الاستضافات المجانية بلا امتداد zip).
+     * خادم الاختبار وحده (tests/router.php) يستطيع محاكاة غيابه بالثابت TEST_NO_ZIP.
+     */
+    public static function zip(): bool
+    {
+        return class_exists(\ZipArchive::class) && !defined('TEST_NO_ZIP');
     }
 
     /**
