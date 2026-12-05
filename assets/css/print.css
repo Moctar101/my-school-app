@@ -1,0 +1,89 @@
+/* وثائق الطباعة: الوصولات، الكشوف، اللوائح */
+* { box-sizing: border-box; }
+body { margin: 0; background: #e9eeeb; color: #111; font-family: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif; font-size: 13px; line-height: 1.5; }
+.num { font-variant-numeric: tabular-nums; }
+.text-start { text-align: start !important; }
+.print-toolbar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: .5rem; padding: .6rem; background: #0f5e4f; }
+.term-switch { display: flex; justify-content: center; gap: .4rem; padding: .6rem; flex-wrap: wrap; }
+.pbtn { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem 1rem; border-radius: 8px; border: 1px solid #c9d3cf; background: #fff; color: #15241f; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.pbtn.primary { background: #d9a12a; border-color: #d9a12a; color: #1b1406; }
+
+.sheet, .receipt { background: #fff; width: 210mm; max-width: 100%; min-height: 120mm; margin: 1rem auto; padding: 12mm; box-shadow: 0 2px 12px rgba(0, 0, 0, .08); }
+.sheet.landscape { width: 297mm; }
+.receipt { min-height: auto; border-top: 6px solid #0f5e4f; }
+
+.doc-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2px solid #0f5e4f; }
+.doc-logo { width: 64px; height: 64px; object-fit: contain; }
+.doc-school strong { display: block; font-size: 16px; color: #0f5e4f; }
+.doc-school span, .doc-school small { display: block; color: #555; font-size: 12px; }
+.doc-title { text-align: end; }
+.doc-title h1 { font-size: 17px; margin: 0; }
+.doc-title p { margin: 2px 0 0; color: #555; font-size: 12px; }
+
+.doc-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.doc-table th, .doc-table td { border: 1px solid #bbb; padding: 5px 6px; text-align: center; }
+.doc-table thead th { background: #e5efeb; font-weight: 600; }
+.doc-table tfoot th { background: #f6f1e3; }
+.doc-table tbody tr:nth-child(even) { background: #fafbfa; }
+.doc-table.small-text { font-size: 11.5px; }
+.doc-summary { font-weight: 600; margin: 6px 0 0; }
+.kv { border-collapse: collapse; margin: 6px 0 10px; min-width: 60%; }
+.kv.wide { width: 100%; }
+.kv th { text-align: start; padding: 4px 10px 4px 0; color: #444; font-weight: 500; width: 9rem; }
+.kv td { padding: 4px 0; font-weight: 600; }
+.signs { display: flex; justify-content: space-around; gap: 2rem; margin-top: 28px; }
+.signs > div { min-width: 150px; text-align: center; padding-top: 34px; border-bottom: 1px solid #333; color: #444; }
+.receipt-foot { margin-top: 10px; color: #555; font-size: 12px; }
+
+/* كشف الدرجات الرسمي */
+.transcript { padding: 8mm; }
+.tr-frame { border: 2px solid #000; padding: 6px; outline: 1px solid #000; outline-offset: 3px; }
+.transcript table { width: 100%; border-collapse: collapse; }
+.tr-head td { vertical-align: top; font-size: 12px; font-weight: 600; line-height: 1.6; width: 33%; }
+.tr-ar { text-align: right; }
+.tr-fr { text-align: left; }
+.tr-mid { text-align: center; }
+.tr-logo { width: 62px; height: 62px; object-fit: contain; }
+.tr-title { font-size: 15px; font-weight: 700; }
+.tr-fill { font-weight: 500; }
+.tr-student td, .tr-grades td, .tr-grades th, .tr-summary td { border: 1px solid #000; padding: 6px 8px; }
+.tr-student { margin: 8px 0; font-size: 13.5px; }
+.tr-grades th { background: #eee; }
+.tr-grades td { text-align: center; height: 30px; }
+.tr-summary { margin-top: 8px; }
+.tr-summary td { text-align: center; font-weight: 600; }
+.tr-summary .big { font-size: 16px; }
+.tr-summary .tr-current td { background: #f3f3f3; }
+.tr-notes { text-align: start !important; height: 46px; vertical-align: top; }
+.tr-signs td { border: 0; text-align: center; padding-top: 18px; font-weight: 600; height: 70px; vertical-align: top; }
+
+@media (max-width: 800px) {
+  .sheet, .receipt, .sheet.landscape { width: auto; margin: .5rem; padding: 12px; overflow-x: auto; }
+  .doc-head { grid-template-columns: auto 1fr; }
+  .doc-title { grid-column: 1 / -1; text-align: start; }
+}
+
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body { background: #fff; }
+  .no-print, .print-toolbar, .term-switch { display: none !important; }
+  .sheet, .receipt { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  .receipt { border-top: 0; }
+  .doc-table thead { display: table-header-group; }
+  .doc-table tr { page-break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media print { .sheet.landscape { page: landscape; } }
+@page landscape { size: A4 landscape; }
+.transcript td.num { direction: ltr; unicode-bidi: isolate; }
+
+/* ---------- الإصدار 4 ---------- */
+.pbtn.wa { background: #25d366; border-color: #25d366; color: #fff; }
+.st { display: inline-block; padding: .05rem .5rem; border-radius: 6px; font-size: .8em; font-weight: 600; }
+.st-ok { background: #dff3ea; color: #0f5e4f; }
+.st-warn { background: #fde9d4; color: #9a4d06; }
+.st-bad { background: #fbe1e1; color: #9b1c1c; }
+.st-muted { background: #eef1f0; color: #55625e; }
+.statement-sum { margin: .8rem 0; font-size: 1.05em; }
+.doc-h2 { font-size: 1em; margin: 1.2rem 0 .4rem; }
+@media print { .st { border: 1px solid #999; background: none !important; color: #000 !important; } }

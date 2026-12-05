@@ -1,0 +1,219 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Audit;
+use App\Core\Auth;
+use App\Core\Controller;
+use App\Core\DB;
+use App\Core\Settings;
+use App\Core\Validator;
+use App\Models\ClassRoom;
+use App\Models\Curriculum;
+use App\Models\Result;
+use App\Models\SchoolYear;
+
+/** إدارة الأقسام والسنوات الدراسية */
+final class ClassController extends Controller
+{
+    /** رسوم القسم: للمدير فقط. يعيد [القيمة, خطأ, هل أُرسلت] (فارغ = الرسوم العامة) */
+    private function feeInput(): array
+    {
+        if (!can([Auth::ADMIN]) || !array_key_exists('monthly_fee', $_POST)) {
+            return [null, null, false];
+        }
+        $raw = trim((string) $_POST['monthly_fee']);
+        if ($raw === '') {
+            return [null, null, true];
+        }
+        if (!is_numeric($raw) || (float) $raw < 0 || (float) $raw > 10000000) {
+            return [null, 'رسوم القسم غير صالحة.', true];
+        }
+        return [(float) $raw, null, true];
+    }
+
+    public function index(): void
+    {
+        $years = SchoolYear::all();
+        $yearId = $this->queryInt('year_id', SchoolYear::currentId());
+        $this->view('classes/index', [
+            'pageTitle' => 'الأقسام والسنوات',
+            'years'     => $years,
+            'yearId'    => $yearId,
+            'classes'   => ClassRoom::forYear($yearId),
+            'allClasses' => ClassRoom::all(),
+            'currentId' => SchoolYear::currentId(),
+            'levelGroups' => Curriculum::levelGroups((string) (\App\Core\Tenant::school()['stage'] ?? 'both')),
+        ]);
+    }
+
+    public function store(): void
+    {
+        [$d, $err] = Validator::make($_POST, ['name' => 'required|string|max:50', 'school_year_id' => 'required|int|min:1',
+            'level_code' => 'required|in:' . implode(',', array_keys(Curriculum::LEVELS)), 'series' => 'nullable|in:' . implode(',', array_keys(Curriculum::SERIES))]);
+        if (!$err && !SchoolYear::find((int) $d['school_year_id'])) {
+            $err['school_year_id'] = 'السنة الدراسية غير موجودة.';
+        }
+        if (!$err && ClassRoom::existsInYear($d['name'], (int) $d['school_year_id'])) {
+            $err['name'] = 'يوجد قسم بهذا الاسم في نفس السنة.';
+        }
+        [$fee, $feeErr] = $this->feeInput();
+        if ($feeErr) {
+            $err['monthly_fee'] = $feeErr;
+        }
+        if ($err) {
+            $this->flash('danger', implode("\n", $err));
+            $this->back('/classes');
+        }
+        $series = Curriculum::normalizeSeries($d['level_code'], $d['series'] ?: null);
+        $id = DB::insert('classes', ['name' => $d['name'], 'school_year_id' => $d['school_year_id'], 'level_code' => $d['level_code'], 'series' => $series, 'monthly_fee' => $fee]);
+        // تجهيز مواد المستوى تلقائياً إن لم تكن موجودة
+        Curriculum::applyTemplate(sid(), $d['level_code'], $series);
+        Audit::log('create', 'class', $id, ['name' => $d['name']]);
+        $this->flash('success', 'تمت إضافة القسم «' . $d['name'] . '».');
+        $this->redirect('/classes', ['year_id' => $d['school_year_id']]);
+    }
+
+    public function update(int $id): void
+    {
+        $c = ClassRoom::find($id) ?? $this->notFound();
+        [$d, $err] = Validator::make($_POST, ['name' => 'required|string|max:50',
+            'level_code' => 'required|in:' . implode(',', array_keys(Curriculum::LEVELS)), 'series' => 'nullable|in:' . implode(',', array_keys(Curriculum::SERIES))]);
+        if (!$err && ClassRoom::existsInYear($d['name'], (int) $c['school_year_id'], $id)) {
+            $err['name'] = 'يوجد قسم بهذا الاسم في نفس السنة.';
+        }
+        [$fee, $feeErr, $feeSent] = $this->feeInput();
+        if ($feeErr) {
+            $err['monthly_fee'] = $feeErr;
+        }
+        if ($err) {
+            $this->flash('danger', implode("\n", $err));
+            $this->back('/classes');
+        }
+        $series = Curriculum::normalizeSeries($d['level_code'], $d['series'] ?: null);
+        $row = ['name' => $d['name'], 'level_code' => $d['level_code'], 'series' => $series];
+        if ($feeSent) {
+            $row['monthly_fee'] = $fee;
+        }
+        DB::update('classes', $row, $id);
+        Curriculum::applyTemplate(sid(), $d['level_code'], $series);
+        Audit::log('update', 'class', $id, ['name' => $d['name']]);
+        $this->flash('success', 'تم حفظ القسم.');
+        $this->redirect('/classes', ['year_id' => $c['school_year_id']]);
+    }
+
+    public function destroy(int $id): void
+    {
+        $c = ClassRoom::find($id) ?? $this->notFound();
+        $n = (int) DB::value('SELECT COUNT(*) FROM students WHERE class_id = ? AND school_id = ?', [$id, sid()]);
+        if ($n > 0) {
+            $this->flash('warning', "لا يمكن حذف قسم فيه {$n} تلميذ. انقل التلاميذ أولاً.");
+            $this->back('/classes');
+        }
+        DB::run('DELETE FROM Results WHERE class_id = ? AND school_id = ?', [$id, sid()]);
+        DB::delete('classes', $id);
+        Audit::log('delete', 'class', $id, ['name' => $c['name']]);
+        $this->flash('success', 'تم حذف القسم.');
+        $this->redirect('/classes', ['year_id' => $c['school_year_id']]);
+    }
+
+    /** نقل/ترحيل كل تلاميذ قسم إلى قسم آخر (مثلاً عند بداية سنة جديدة) */
+    public function move(int $id): void
+    {
+        $from = ClassRoom::find($id) ?? $this->notFound();
+        $to = ClassRoom::find((int) ($_POST['target_class_id'] ?? 0));
+        if (!$to || (int) $to['id'] === $id) {
+            $this->flash('danger', 'اختر قسماً مختلفاً للنقل إليه.');
+            $this->back('/classes');
+        }
+        $who = in_array($_POST['who'] ?? 'all', ['passed', 'failed'], true) ? $_POST['who'] : 'all';
+        if ($who === 'all') {
+            $n = DB::run("UPDATE students SET class_id = ? WHERE class_id = ? AND school_id = ? AND status <> 'inactive'", [(int) $to['id'], $id, sid()])->rowCount();
+        } else {
+            // الترحيل حسب قرار النتائج السنوية (ينتقل / يعيد)؛ من لا قرار له يبقى في قسمه
+            $want = $who === 'passed' ? 'ينتقل' : 'يعيد';
+            $ids = [];
+            foreach (Result::annual($from)['rows'] as $r) {
+                if ($r['decision'] === $want) {
+                    $ids[] = (int) $r['student']['id'];
+                }
+            }
+            $n = $ids ? DB::run('UPDATE students SET class_id = ? WHERE school_id = ? AND class_id = ? AND id IN (' . DB::placeholders($ids) . ')',
+                [(int) $to['id'], sid(), $id, ...$ids])->rowCount() : 0;
+        }
+        Audit::log('update', 'class', $id, ['moved_to' => $to['id'], 'count' => $n, 'who' => $who]);
+        $this->flash('success', "تم نقل {$n} تلميذ من «{$from['name']}» إلى «{$to['name']} — {$to['year_name']}».");
+        $this->back('/classes');
+    }
+
+    // ---------------- السنوات الدراسية ----------------
+
+    private function validateYear(): array
+    {
+        [$d, $err] = Validator::make($_POST, ['name' => 'required|string|max:50', 'start_year' => 'required|int|min:2000|max:2100']);
+        return [$d, $err];
+    }
+
+    public function storeYear(): void
+    {
+        [$d, $err] = $this->validateYear();
+        if ($err) {
+            $this->flash('danger', implode("\n", $err));
+            $this->back('/classes');
+        }
+        $id = DB::insert('school_years', ['name' => $d['name'], 'start_year' => $d['start_year']]);
+        if (!empty($_POST['copy_classes_from'])) {
+            $src = (int) $_POST['copy_classes_from'];
+            foreach (ClassRoom::forYear($src) as $c) {
+                DB::insert('classes', ['name' => $c['name'], 'school_year_id' => $id, 'level_code' => $c['level_code'], 'series' => $c['series'], 'monthly_fee' => $c['monthly_fee']]);
+            }
+        }
+        if (!empty($_POST['make_current'])) {
+            Settings::set('current_year_id', (string) $id);
+        }
+        Audit::log('create', 'year', $id, ['name' => $d['name']]);
+        $this->flash('success', 'تمت إضافة السنة الدراسية «' . $d['name'] . '».');
+        $this->redirect('/classes', ['year_id' => $id]);
+    }
+
+    public function updateYear(int $id): void
+    {
+        SchoolYear::find($id) ?? $this->notFound();
+        [$d, $err] = $this->validateYear();
+        if ($err) {
+            $this->flash('danger', implode("\n", $err));
+            $this->back('/classes');
+        }
+        DB::update('school_years', ['name' => $d['name'], 'start_year' => $d['start_year']], $id);
+        Audit::log('update', 'year', $id, ['name' => $d['name']]);
+        $this->flash('success', 'تم حفظ السنة الدراسية.');
+        $this->redirect('/classes', ['year_id' => $id]);
+    }
+
+    public function setCurrentYear(int $id): void
+    {
+        $y = SchoolYear::find($id) ?? $this->notFound();
+        Settings::set('current_year_id', (string) $id);
+        Audit::log('settings', 'year', $id, ['current' => $y['name']]);
+        $this->flash('success', 'أصبحت «' . $y['name'] . '» السنة الدراسية الحالية.');
+        $this->redirect('/classes', ['year_id' => $id]);
+    }
+
+    public function destroyYear(int $id): void
+    {
+        $y = SchoolYear::find($id) ?? $this->notFound();
+        if ((int) DB::value('SELECT COUNT(*) FROM classes WHERE school_year_id = ? AND school_id = ?', [$id, sid()]) > 0) {
+            $this->flash('warning', 'لا يمكن حذف سنة تحتوي أقساماً.');
+            $this->back('/classes');
+        }
+        if ($id === SchoolYear::currentId()) {
+            $this->flash('warning', 'لا يمكن حذف السنة الحالية.');
+            $this->back('/classes');
+        }
+        DB::delete('school_years', $id);
+        Audit::log('delete', 'year', $id, ['name' => $y['name']]);
+        $this->flash('success', 'تم حذف السنة.');
+        $this->redirect('/classes');
+    }
+}

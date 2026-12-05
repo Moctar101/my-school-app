@@ -1,0 +1,1026 @@
+[
+ {
+  "w": 360,
+  "name": "login",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 5,
+  "small": 1,
+  "minFont": 12.8,
+  "tables": [],
+  "sidebar": false
+ },
+ {
+  "w": 360,
+  "name": "dashboard",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 64,
+  "small": 11,
+  "minFont": 11,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "students",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 196,
+  "small": 138,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 326,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "student",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 46,
+  "small": 18,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "student-edit",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 50,
+  "small": 22,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "classes",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 103,
+  "small": 75,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 326,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "payments-matrix",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 307,
+  "small": 279,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 982,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "payment-create",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 53,
+  "small": 23,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "unpaid",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 350,
+  "small": 322,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 326,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "results-sheet",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 65,
+  "small": 37,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 1192,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "results-entry",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 94,
+  "small": 66,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "attendance-roll",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 153,
+  "small": 125,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 360,
+  "name": "settings",
+  "overflowX": false,
+  "docW": 360,
+  "targets": 55,
+  "small": 25,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "login",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 5,
+  "small": 1,
+  "minFont": 12.8,
+  "tables": [],
+  "sidebar": false
+ },
+ {
+  "w": 390,
+  "name": "dashboard",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 64,
+  "small": 11,
+  "minFont": 11,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "students",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 196,
+  "small": 138,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 356,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "student",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 46,
+  "small": 18,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "student-edit",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 50,
+  "small": 22,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "classes",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 103,
+  "small": 75,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 356,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "payments-matrix",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 307,
+  "small": 279,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 982,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "payment-create",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 53,
+  "small": 23,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "unpaid",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 350,
+  "small": 322,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 356,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "results-sheet",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 65,
+  "small": 37,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 1192,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "results-entry",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 94,
+  "small": 66,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "attendance-roll",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 153,
+  "small": 125,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 390,
+  "name": "settings",
+  "overflowX": false,
+  "docW": 390,
+  "targets": 55,
+  "small": 25,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "login",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 5,
+  "small": 1,
+  "minFont": 12.8,
+  "tables": [],
+  "sidebar": false
+ },
+ {
+  "w": 768,
+  "name": "dashboard",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 64,
+  "small": 11,
+  "minFont": 11,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "students",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 196,
+  "small": 138,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 734,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "student",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 46,
+  "small": 18,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "student-edit",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 50,
+  "small": 22,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "classes",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 103,
+  "small": 75,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 734,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "payments-matrix",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 307,
+  "small": 279,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 982,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "payment-create",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 53,
+  "small": 23,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "unpaid",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 350,
+  "small": 322,
+  "minFont": 11.2,
+  "tables": [
+   {
+    "w": 734,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "results-sheet",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 65,
+  "small": 37,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 1192,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "results-entry",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 94,
+  "small": 66,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "attendance-roll",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 153,
+  "small": 125,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 768,
+  "name": "settings",
+  "overflowX": false,
+  "docW": 768,
+  "targets": 55,
+  "small": 25,
+  "minFont": 11.2,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "login",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 5,
+  "small": 1,
+  "minFont": 12.8,
+  "tables": [],
+  "sidebar": false
+ },
+ {
+  "w": 1024,
+  "name": "dashboard",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 57,
+  "small": 9,
+  "minFont": 11,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "students",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 189,
+  "small": 136,
+  "minFont": 11.84,
+  "tables": [
+   {
+    "w": 694,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "student",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 39,
+  "small": 16,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "student-edit",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 43,
+  "small": 20,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "classes",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 96,
+  "small": 73,
+  "minFont": 11.25,
+  "tables": [
+   {
+    "w": 337,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "payments-matrix",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 300,
+  "small": 277,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 982,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "payment-create",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 46,
+  "small": 21,
+  "minFont": 11.52,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "unpaid",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 343,
+  "small": 320,
+  "minFont": 11.84,
+  "tables": [
+   {
+    "w": 694,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "results-sheet",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 58,
+  "small": 35,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 1192,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "results-entry",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 87,
+  "small": 64,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "attendance-roll",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 146,
+  "small": 123,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1024,
+  "name": "settings",
+  "overflowX": false,
+  "docW": 1024,
+  "targets": 48,
+  "small": 23,
+  "minFont": 11.4844,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "login",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 5,
+  "small": 1,
+  "minFont": 12.8,
+  "tables": [],
+  "sidebar": false
+ },
+ {
+  "w": 1366,
+  "name": "dashboard",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 57,
+  "small": 9,
+  "minFont": 11,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "students",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 189,
+  "small": 136,
+  "minFont": 11.84,
+  "tables": [
+   {
+    "w": 1036,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "student",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 39,
+  "small": 16,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "student-edit",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 43,
+  "small": 20,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "classes",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 96,
+  "small": 73,
+  "minFont": 11.25,
+  "tables": [
+   {
+    "w": 508,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "payments-matrix",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 300,
+  "small": 277,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 1036,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "payment-create",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 46,
+  "small": 21,
+  "minFont": 11.52,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "unpaid",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 343,
+  "small": 320,
+  "minFont": 11.84,
+  "tables": [
+   {
+    "w": 1036,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "results-sheet",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 58,
+  "small": 35,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 1192,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "results-entry",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 87,
+  "small": 64,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "attendance-roll",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 146,
+  "small": 123,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1366,
+  "name": "settings",
+  "overflowX": false,
+  "docW": 1366,
+  "targets": 48,
+  "small": 23,
+  "minFont": 11.4844,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "login",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 5,
+  "small": 1,
+  "minFont": 12.8,
+  "tables": [],
+  "sidebar": false
+ },
+ {
+  "w": 1920,
+  "name": "dashboard",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 57,
+  "small": 9,
+  "minFont": 11,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "students",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 189,
+  "small": 136,
+  "minFont": 11.84,
+  "tables": [
+   {
+    "w": 1214,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "student",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 39,
+  "small": 16,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "student-edit",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 43,
+  "small": 20,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "classes",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 96,
+  "small": 73,
+  "minFont": 11.25,
+  "tables": [
+   {
+    "w": 597,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "payments-matrix",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 300,
+  "small": 277,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 1214,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "payment-create",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 46,
+  "small": 21,
+  "minFont": 11.52,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "unpaid",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 343,
+  "small": 320,
+  "minFont": 11.84,
+  "tables": [
+   {
+    "w": 1214,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "results-sheet",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 58,
+  "small": 35,
+  "minFont": 10.92,
+  "tables": [
+   {
+    "w": 1214,
+    "wrapped": false
+   }
+  ],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "results-entry",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 87,
+  "small": 64,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "attendance-roll",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 146,
+  "small": 123,
+  "minFont": 11.84,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "w": 1920,
+  "name": "settings",
+  "overflowX": false,
+  "docW": 1920,
+  "targets": 48,
+  "small": 23,
+  "minFont": 11.4844,
+  "tables": [],
+  "sidebar": true
+ },
+ {
+  "print": "print-transcript",
+  "status": "كشف درجات مريم المختار بنت أحمد"
+ },
+ {
+  "print": "print-receipt",
+  "status": "وصل دفع الرسوم"
+ },
+ {
+  "print": "print-statement",
+  "status": "كشف حساب مريم المختار بنت أحمد"
+ },
+ {
+  "print": "print-sheet",
+  "status": "النتائج"
+ }
+]
