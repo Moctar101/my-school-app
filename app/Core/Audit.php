@@ -12,6 +12,7 @@ final class Audit
         'create' => 'إضافة', 'update' => 'تعديل', 'delete' => 'حذف', 'password_change' => 'تغيير كلمة المرور',
         'settings' => 'تعديل الإعدادات', 'export' => 'تصدير بيانات', 'register' => 'تسجيل مدرسة جديدة',
         'impersonate' => 'دخول المالك للدعم الفني', 'activate' => 'تفعيل', 'suspend' => 'إيقاف', 'subscription' => 'اشتراك',
+        'import' => 'استيراد من ملف', 'archive' => 'أرشفة', 'restore' => 'استرجاع من الأرشيف', 'backup' => 'نسخة احتياطية', 'restore_backup' => 'استرجاع نسخة احتياطية',
     ];
 
     public const ENTITIES = [

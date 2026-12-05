@@ -479,4 +479,34 @@
       }
     }, true);
   });
+
+  // ---------------- الاستيراد على دفعات ----------------
+  // كل طلب يعالج 100 سطر (حدود وقت الاستضافة المجانية)، ويتكرر حتى النهاية مع شريط تقدم.
+  $$('form[data-import-run]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = $('button[type=submit]', form), bar = $('progress', form), status = $('[data-import-status]', form);
+      btn.disabled = true;
+      bar.hidden = false;
+      var tries = 0;
+      (function step() {
+        fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+          .then(function (j) {
+            tries = 0;
+            bar.max = j.total; bar.value = j.done;
+            status.textContent = 'تمت معالجة ' + fmt(j.done) + ' من ' + fmt(j.total) + ' — أُضيف ' + fmt(j.inserted) + '.';
+            if (j.finished) { window.location.href = j.url; } else { step(); }
+          })
+          .catch(function (err) {
+            // انقطاع مؤقت: إعادة المحاولة 3 مرات ثم يبقى زر «متابعة» (التقدم محفوظ على الخادم)
+            if (++tries <= 3 && !/اربط/.test(String(err.message))) { setTimeout(step, 1500 * tries); return; }
+            status.textContent = 'توقف الاستيراد: ' + err.message + '. اضغط «متابعة» لإكماله من حيث توقف.';
+            btn.disabled = false;
+            btn.lastChild.textContent = ' متابعة الاستيراد';
+          });
+      })();
+    });
+  });
 })();

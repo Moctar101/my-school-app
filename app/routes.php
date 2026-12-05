@@ -46,6 +46,11 @@ $router->get('/students/create', [C\StudentController::class, 'create'], STAFF);
 $router->post('/students', [C\StudentController::class, 'store'], STAFF);
 $router->get('/students/export', [C\StudentController::class, 'export'], ADMIN);  // يحتوي الرقم الوطني وهاتف الولي: للمدير فقط
 $router->get('/students/print', [C\StudentController::class, 'printList'], STAFF);
+$router->get('/students/import', [C\ImportController::class, 'students'], STAFF);
+$router->get('/students/import/template', [C\ImportController::class, 'studentsTemplate'], STAFF);
+$router->post('/students/import', [C\ImportController::class, 'studentsUpload'], STAFF);
+$router->post('/students/import/map', [C\ImportController::class, 'studentsMap'], STAFF);
+$router->post('/students/import/run', [C\ImportController::class, 'studentsRun'], STAFF);
 $router->get('/students/{id}', [C\StudentController::class, 'show'], ALL);
 $router->get('/students/{id}/edit', [C\StudentController::class, 'edit'], STAFF);
 $router->post('/students/{id}', [C\StudentController::class, 'update'], STAFF);
@@ -125,6 +130,10 @@ $router->get('/salaries/{id}/receipt', [C\SalaryController::class, 'receipt'], F
 $router->get('/employees', [C\EmployeeController::class, 'index'], STAFF);
 $router->post('/employees', [C\EmployeeController::class, 'store'], STAFF);
 $router->get('/employees/export', [C\EmployeeController::class, 'export'], ADMIN);
+$router->get('/employees/import', [C\ImportController::class, 'employees'], ADMIN);   // يحتوي الرواتب: للمدير فقط
+$router->get('/employees/import/template', [C\ImportController::class, 'employeesTemplate'], ADMIN);
+$router->post('/employees/import', [C\ImportController::class, 'employeesUpload'], ADMIN);
+$router->post('/employees/import/run', [C\ImportController::class, 'employeesRun'], ADMIN);
 $router->post('/employees/{id}', [C\EmployeeController::class, 'update'], STAFF);
 $router->post('/employees/{id}/delete', [C\EmployeeController::class, 'destroy'], ADMIN);
 

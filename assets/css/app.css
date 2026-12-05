@@ -494,3 +494,10 @@ code { font-size: max(.75rem, .875em); }
   .table-cards a.d-block { min-height: 44px; display: flex !important; align-items: center; }
   .table-cards td .btn + .btn { margin-inline-start: .25rem; }
 }
+
+/* الاستيراد */
+.map-grid { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr; gap: .5rem .9rem; align-items: center; }
+.map-grid .form-label { margin: 0; }
+@media (max-width: 575.98px) { .map-grid { grid-template-columns: 1fr; } }
+progress { height: .7rem; accent-color: var(--green, #1a6b50); }
+.img-note:empty { display: none; }

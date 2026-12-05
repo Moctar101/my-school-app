@@ -9,7 +9,8 @@ if ($showSalary) { $fields[] = 'salary_type'; $fields[] = 'salary_amount'; }
     <p><?= count($rows) ?> موظف<?php if ($showSalary): ?> · كتلة الرواتب الشهرية للنشطين <strong><?= money($monthlyTotal) ?></strong><?php endif; ?></p>
   </div>
   <div class="page-actions">
-    <?php if ($showSalary): ?><a class="btn btn-outline-secondary" href="<?= e(url('/employees/export')) ?>"><i class="bi bi-filetype-csv"></i><span class="d-none d-sm-inline"> تصدير</span></a><?php endif; ?>
+    <?php if ($showSalary): ?><a class="btn btn-outline-secondary" href="<?= e(url('/employees/export')) ?>"><i class="bi bi-filetype-csv"></i><span class="d-none d-sm-inline"> تصدير</span></a>
+      <a class="btn btn-outline-secondary" href="<?= e(url('/employees/import')) ?>"><i class="bi bi-file-earmark-arrow-up"></i><span class="d-none d-sm-inline"> استيراد</span></a><?php endif; ?>
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#employeeModal"
             data-fill="<?= json_attr(['_action' => url('/employees'), '_title' => 'موظف جديد', 'status' => 'active', 'role' => 'teacher', 'salary_type' => 'monthly', 'hire_date' => today()]) ?>"><i class="bi bi-person-plus"></i> إضافة موظف</button>
   </div>

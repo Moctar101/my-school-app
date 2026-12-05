@@ -13,6 +13,7 @@ $exportQ = array_filter(['class_id' => $f['class_id'] ?: null, 'status' => $f['s
       <?php if (can([1])): ?>
         <a href="<?= e(url('/students/export', $exportQ)) ?>" class="btn btn-outline-secondary"><i class="bi bi-filetype-csv"></i><span class="d-none d-sm-inline"> تصدير</span></a>
       <?php endif; ?>
+      <a href="<?= e(url('/students/import')) ?>" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-arrow-up"></i><span class="d-none d-sm-inline"> استيراد من Excel</span></a>
       <a href="<?= e(url('/students/create', ['class_id' => $f['class_id'] ?: null])) ?>" class="btn btn-primary"><i class="bi bi-person-plus"></i> إضافة تلميذ</a>
     <?php endif; ?>
   </div>
