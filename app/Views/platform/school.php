@@ -25,6 +25,17 @@ $suggest = date('Y-m-d', strtotime('+3 months', strtotime(max(today(), (string) 
   </div>
 </section>
 
+<?php if ($demoPassword !== null): ?>
+  <div class="alert alert-info mt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+    <div><b>مدرسة عرض</b> — بيانات وهمية. الدخول: رمز المدرسة <b class="num ltr"><?= e($s['code']) ?></b>،
+      الحسابات <span class="num ltr">admin</span> / <span class="num ltr">surv</span> / <span class="num ltr">compta</span>،
+      كلمة المرور <b class="num ltr"><?= e($demoPassword) ?></b></div>
+    <form method="post" action="<?= e(url('/platform/schools/' . $s['id'] . '/demo-reset')) ?>" data-confirm="إعادة مدرسة العرض إلى حالتها الأولى؟ كل ما أُضيف أو عُدّل فيها يُحذف.">
+      <?= csrf_field() ?><button class="btn btn-sm btn-outline-danger"><i class="bi bi-arrow-counterclockwise"></i> إعادة التعيين</button>
+    </form>
+  </div>
+<?php endif; ?>
+
 <div class="kpis mt-3">
   <?php foreach ($stats as $k => $v): ?><div class="kpi"><span class="kpi-label"><?= e($k) ?></span><span class="kpi-value"><?= num($v) ?></span></div><?php endforeach; ?>
 </div>

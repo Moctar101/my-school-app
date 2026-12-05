@@ -50,6 +50,7 @@ final class Settings
         'maintenance_message' => 'المنصة في صيانة قصيرة، نعود قريباً.',
         'announcement'        => '',
         'logo_file'           => '',
+        'demo_password'       => '',   // كلمة مرور حسابات مدرسة العرض (تُعرض للمالك فقط)
     ];
 
     /** @var array<int,array> */

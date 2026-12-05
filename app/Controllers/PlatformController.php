@@ -130,7 +130,36 @@ final class PlatformController extends Controller
             'subs' => DB::all('SELECT sb.*, u.full_name AS by_name FROM subscriptions sb LEFT JOIN users u ON u.id = sb.created_by WHERE sb.school_id = ? ORDER BY sb.id DESC', [$id]),
             'activity' => DB::all('SELECT a.*, u.full_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.school_id = ? ORDER BY a.id DESC LIMIT 15', [$id]),
             'trialDays' => (int) Settings::platform('trial_days', 14),
+            'demoPassword' => (int) $s['is_demo'] ? \App\Models\Demo::password() : null,
         ]);
+    }
+
+    /** إنشاء مدرسة العرض (أو فتح الموجودة) */
+    public function createDemo(): void
+    {
+        $existed = \App\Models\Demo::find() !== null;
+        @set_time_limit(60);
+        $id = \App\Models\Demo::create();
+        if (!$existed) {
+            Audit::log('create', 'school', $id, ['demo' => true], $id);
+        }
+        $this->flash('success', $existed ? 'مدرسة العرض موجودة مسبقاً.' : 'أُنشئت مدرسة العرض: 6 أقسام و150 تلميذاً.');
+        $this->redirect('/platform/schools/' . $id);
+    }
+
+    /** إعادة مدرسة العرض إلى حالتها الأولى */
+    public function resetDemo(int $id): void
+    {
+        $s = $this->school($id);
+        if (!(int) $s['is_demo']) {
+            $this->flash('danger', 'إعادة التعيين متاحة لمدرسة العرض فقط.');
+            $this->redirect('/platform/schools/' . $id);
+        }
+        @set_time_limit(60);
+        \App\Models\Demo::reset($id);
+        Audit::log('update', 'school', $id, ['demo_reset' => true], $id);
+        $this->flash('success', 'أُعيدت مدرسة العرض إلى حالتها الأولى.');
+        $this->redirect('/platform/schools/' . $id);
     }
 
     public function updateSchool(int $id): void
@@ -278,7 +307,7 @@ final class PlatformController extends Controller
     public function deleteSchool(int $id): void
     {
         $s = $this->school($id);
-        if ((int) DB::value('SELECT COUNT(*) FROM students WHERE school_id = ?', [$id]) > 0) {
+        if (!(int) $s['is_demo'] && (int) DB::value('SELECT COUNT(*) FROM students WHERE school_id = ?', [$id]) > 0) {
             $this->flash('danger', 'المدرسة تحتوي تلاميذ؛ أوقفها بدلاً من حذفها.');
             $this->redirect('/platform/schools/' . $id);
         }

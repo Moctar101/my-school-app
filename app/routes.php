@@ -149,6 +149,8 @@ $router->post('/platform/schools/{id}/exempt', [C\PlatformController::class, 'to
 $router->post('/platform/schools/{id}/subscription', [C\PlatformController::class, 'addSubscription'], OWNER);
 $router->post('/platform/schools/{id}/enter', [C\PlatformController::class, 'impersonate'], OWNER);
 $router->post('/platform/schools/{id}/delete', [C\PlatformController::class, 'deleteSchool'], OWNER);
+$router->post('/platform/demo', [C\PlatformController::class, 'createDemo'], OWNER);
+$router->post('/platform/schools/{id}/demo-reset', [C\PlatformController::class, 'resetDemo'], OWNER);
 $router->post('/platform/subscriptions/{id}/delete', [C\PlatformController::class, 'deleteSubscription'], OWNER);
 $router->post('/platform/leave', [C\PlatformController::class, 'leave'], OWNER);
 $router->get('/platform/subscriptions', [C\PlatformController::class, 'subscriptions'], OWNER);
