@@ -32,7 +32,8 @@ final class Router
 
     private function add(string $method, string $pattern, array $handler, $roles): void
     {
-        $regex = '#^' . preg_replace('#\{(\w+)\}#', '(?P<$1>\d+)', rtrim($pattern, '/') ?: '/') . '$#';
+        // {id} وأمثاله أرقام، و{code} رمز مدرسة (حروف لاتينية صغيرة وأرقام وشرطة)
+        $regex = '#^' . preg_replace_callback('#\{(\w+)\}#', fn ($m) => '(?P<' . $m[1] . '>' . ($m[1] === 'code' ? '[a-z0-9-]{2,20}' : '\d+') . ')', rtrim($pattern, '/') ?: '/') . '$#';
         $this->routes[] = compact('method', 'regex', 'handler', 'roles');
     }
 
@@ -53,7 +54,10 @@ final class Router
                 $allowedMethods[] = $r['method'];
                 continue;
             }
-            $params = array_map('intval', array_filter($m, 'is_string', ARRAY_FILTER_USE_KEY));
+            $params = [];
+            foreach (array_filter($m, 'is_string', ARRAY_FILTER_USE_KEY) as $k => $v) {
+                $params[$k] = $k === 'code' ? $v : (int) $v;
+            }
             $this->guard($r['roles'], $method);
             [$class, $action] = $r['handler'];
             $controller = new $class();

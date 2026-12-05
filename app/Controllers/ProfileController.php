@@ -20,7 +20,38 @@ final class ProfileController extends Controller
              ORDER BY id DESC LIMIT 8",
             [$u['id']]
         );
-        $this->view('profile/show', ['pageTitle' => 'حسابي', 'logins' => $logins]);
+        $devices = DB::all('SELECT id, selector, device, created_at, last_used_at, expires_at FROM remember_tokens
+                            WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(last_used_at, created_at) DESC', [$u['id'], date('Y-m-d H:i:s')]);
+        $this->view('profile/show', ['pageTitle' => 'حسابي', 'logins' => $logins, 'devices' => $devices, 'current' => Auth::currentDevice()]);
+    }
+
+    /** إلغاء «تذكرني» على جهاز واحد */
+    public function revokeDevice(int $id): void
+    {
+        $uid = (int) Auth::id();
+        $sel = (string) DB::value('SELECT selector FROM remember_tokens WHERE id = ? AND user_id = ?', [$id, $uid]);
+        if ($sel === '') {
+            $this->notFound();
+        }
+        if ($sel === Auth::currentDevice()) {
+            Auth::forgetDevice();
+        } else {
+            DB::run('DELETE FROM remember_tokens WHERE id = ? AND user_id = ?', [$id, $uid]);
+        }
+        Audit::log('remember_revoke', 'user', $uid);
+        $this->flash('success', 'أُلغي «تذكرني» على هذا الجهاز: سيُطلب منه الدخول من جديد.');
+        $this->redirect('/profile');
+    }
+
+    /** إلغاء «تذكرني» على كل الأجهزة (ومنها هذا) */
+    public function revokeAll(): void
+    {
+        $uid = (int) Auth::id();
+        Auth::forgetDevice();
+        $n = Auth::forgetUser($uid);
+        Audit::log('remember_revoke', 'user', $uid, ['all' => true]);
+        $this->flash('success', 'أُلغي «تذكرني» على كل الأجهزة' . ($n ? ' (' . $n . ')' : '') . '.');
+        $this->redirect('/profile');
     }
 
     public function password(): void
@@ -45,6 +76,7 @@ final class ProfileController extends Controller
         }
         DB::update('users', ['password_hash' => password_hash($new, PASSWORD_DEFAULT)], $u['id']);
         Audit::log('password_change', 'user', $u['id']);
+        Auth::forgetUser($u['id'], Auth::currentDevice()); // الأجهزة الأخرى تطلب كلمة المرور الجديدة
         Session::regenerate();
         Csrf::rotate();
         $this->flash('success', 'تم تغيير كلمة المرور.');

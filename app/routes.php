@@ -22,6 +22,7 @@ const OWNER = Router::OWNER;
 // ---------------- عام ----------------
 $router->get('/login', [C\AuthController::class, 'showLogin'], Router::PUBLIC);
 $router->post('/login', [C\AuthController::class, 'login'], Router::PUBLIC);
+$router->get('/s/{code}', [C\AuthController::class, 'schoolLink'], Router::PUBLIC);
 $router->get('/register', [C\RegisterController::class, 'show'], Router::PUBLIC);
 $router->post('/register', [C\RegisterController::class, 'store'], Router::PUBLIC);
 $router->get('/setup', [C\SetupController::class, 'show'], Router::PUBLIC);
@@ -30,6 +31,8 @@ $router->get('/logo', [C\MediaController::class, 'logo'], Router::PUBLIC);
 $router->post('/logout', [C\AuthController::class, 'logout'], Router::EVERYONE);
 $router->get('/profile', [C\ProfileController::class, 'show'], Router::EVERYONE);
 $router->post('/profile/password', [C\ProfileController::class, 'password'], Router::EVERYONE);
+$router->post('/profile/devices/{id}/revoke', [C\ProfileController::class, 'revokeDevice'], Router::EVERYONE);
+$router->post('/profile/devices/revoke-all', [C\ProfileController::class, 'revokeAll'], Router::EVERYONE);
 
 // روابط النسخة القديمة
 foreach (['/admin', '/admin/dashboard', '/observer', '/observer/dashboard', '/dashboard'] as $old) {

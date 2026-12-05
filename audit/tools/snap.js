@@ -16,6 +16,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
       await p.goto(B + '/login');
       const [code, uname] = user.includes('/') ? user.split('/') : ['', user];
       await p.fill('[name=school_code]', code); await p.fill('[name=username]', uname); await p.fill('[name=password]', pass);
+      if (process.env.REMEMBER) await p.check('#remember');
       await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
     }
     for (const pair of pairs) {

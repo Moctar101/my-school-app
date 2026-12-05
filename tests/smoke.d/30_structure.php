@@ -110,7 +110,7 @@ check(str_contains($acc->last, 'name="months[]"'), 'الدفع ما زال عل�
 
 echo "== 2-أ: رمز المدرسة في لوحة المالك وصفحة المستخدمين\n";
 $admin->get('/users');
-check(str_contains($admin->last, '>najah<') && str_contains($admin->last, 'school=najah'), 'صفحة المستخدمين تعرض رمز المدرسة ورابط الدخول');
+check(str_contains($admin->last, '>najah<') && str_contains($admin->last, '/s/najah'), 'صفحة المستخدمين تعرض رمز المدرسة ورابط الدخول');
 $fid = (int) q("SELECT id FROM schools WHERE code = 'falah'")[0]['id'];
 $owner->get('/platform/schools/' . $fid);
 $sf = ['name' => 'مدرسة الفلاح', 'stage' => 'primary', 'city' => 'روصو', 'phone' => '22111111'];

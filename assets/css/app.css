@@ -548,3 +548,6 @@ progress { height: .7rem; accent-color: var(--green, #1a6b50); }
 .cat-list form { display: inline; }
 .backup-counts li { display: flex; justify-content: space-between; padding: .3rem 0; border-bottom: 1px solid var(--line); }
 .row-changed td { background: var(--gold-soft); }
+
+/* رابط الدخول الخاص بالمدرسة */
+.login-link-url { word-break: break-all; padding: .25rem .5rem; border-radius: .375rem; background: var(--bs-tertiary-bg); }

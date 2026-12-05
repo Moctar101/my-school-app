@@ -26,7 +26,12 @@ final class MediaController extends Controller
     public function logo(): void
     {
         // شعار المدرسة الحالية، أو شعار المنصة في صفحات الزوار
-        $path = Upload::path('branding', (string) Settings::get('logo_file', '', sid()))
+        // صفحة دخول مدرسة معيّنة (/s/code): شعارها هي
+        $id = sid();
+        if (!$id && is_string($_GET['s'] ?? null) && preg_match('/^[a-z0-9-]{2,20}$/', $_GET['s'])) {
+            $id = (int) \App\Core\DB::value("SELECT id FROM schools WHERE code = ? AND status <> 'pending'", [$_GET['s']]);
+        }
+        $path = Upload::path('branding', (string) Settings::get('logo_file', '', $id))
             ?? Upload::path('branding', (string) Settings::platform('logo_file', ''));
         if (!$path) {
             $path = BASE_PATH . '/assets/img/logo.png';

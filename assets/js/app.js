@@ -47,6 +47,25 @@
       }
     }
     if (a === 'print') { e.preventDefault(); window.print(); }
+    if (a === 'copy') {
+      var txt = t.dataset.text || '', done = function () { var o = t.dataset.done, lb = t.querySelector('span') || t; if (o) { var old = lb.textContent; lb.textContent = o; setTimeout(function () { lb.textContent = old; }, 1800); } };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, function () {});
+      else { var ta = el('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (err) { /* تجاهل */ } ta.remove(); }
+    }
+  });
+
+  // ---------------- تذكّر آخر رمز مدرسة على الهاتف ----------------
+  // (احتياط إضافي لكعكة الخادم: إن مُسحت الكعكات يبقى الرمز في التخزين المحلي)
+  $$('form[data-remember-code]').forEach(function (f) {
+    var c = f.querySelector('[name="school_code"]');
+    if (!c) return;
+    try {
+      var saved = localStorage.getItem('school_code');
+      if (!c.value && saved && /^[a-z0-9-]{2,20}$/.test(saved)) { c.value = saved; var u = f.querySelector('[name="username"]'); if (u) u.focus(); }
+    } catch (err) { /* تجاهل */ }
+    f.addEventListener('submit', function () {
+      try { var v = c.value.trim().toLowerCase(); if (v) localStorage.setItem('school_code', v); } catch (err) { /* تجاهل */ }
+    });
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.body.classList.remove('sidebar-open'); });
 

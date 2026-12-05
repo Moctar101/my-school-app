@@ -68,6 +68,9 @@ final class Client
         if ($headers) {
             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         }
+        if ($this->ua !== null) {
+            curl_setopt($ch, CURLOPT_USERAGENT, $this->ua);
+        }
         $raw = (string) curl_exec($ch);
         $this->code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $hs = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
@@ -86,6 +89,31 @@ final class Client
         }
         return $body;
     }
+
+    /** قيمة كعكة من جرّة العميل (null إن غابت) */
+    public function cookie(string $name): ?string
+    {
+        foreach (file($this->jar) ?: [] as $line) {
+            $f = explode("\t", rtrim($line, "\r\n"));
+            if (count($f) === 7 && $f[5] === $name) {
+                return $f[6];
+            }
+        }
+        return null;
+    }
+
+    /** حذف كعكة (محاكاة إغلاق المتصفح لكعكة الجلسة، أو مسح الكعكات) */
+    public function dropCookie(string $name): void
+    {
+        $out = array_filter(file($this->jar) ?: [], static function ($line) use ($name) {
+            $f = explode("\t", rtrim($line, "\r\n"));
+            return !(count($f) === 7 && $f[5] === $name);
+        });
+        file_put_contents($this->jar, implode('', $out));
+    }
+
+    /** تغيير ترويسة User-Agent (لمحاكاة جهاز آخر) */
+    public ?string $ua = null;
 
     /** نص رسائل الفلاش في الصفحة التالية */
     public function follow(): string

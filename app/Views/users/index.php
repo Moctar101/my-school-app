@@ -3,14 +3,24 @@
   <div>
     <h1>المستخدمون</h1>
     <p>المدير: كل الصلاحيات · المراقب: التلاميذ والغياب والنتائج والموظفون · المحاسب: الرسوم والمصاريف والرواتب · الأستاذ: غياب حصصه ودرجات مواده فقط.</p>
-    <?php $code = (string) (App\Core\Tenant::school()['code'] ?? ''); ?>
-    <p class="small">رمز المدرسة للدخول: <b class="num ltr"><?= e($code) ?></b> · رابط الدخول المباشر: <span class="num ltr"><?= e(url('/login', ['school' => $code])) ?></span></p>
   </div>
   <div class="page-actions">
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal"
             data-fill="<?= json_attr(['_action' => url('/users'), '_title' => 'حساب جديد', 'role_id' => 2, 'employee_id' => '', 'is_active' => 1, '_new' => 1]) ?>"><i class="bi bi-person-plus"></i> حساب جديد</button>
   </div>
 </div>
+
+<?php $code = (string) (App\Core\Tenant::school()['code'] ?? ''); $link = full_url('/s/' . $code);
+$waText = 'رابط الدخول إلى ' . setting('school_name', '') . ":\n" . $link . "\nرمز المدرسة: " . $code . "\nاسم المستخدم وكلمة المرور تأخذهما من الإدارة."; ?>
+<section class="panel login-link mb-3">
+  <h2 class="h6 fw-bold mb-1"><i class="bi bi-link-45deg"></i> رابط الدخول الخاص بمدرستك</h2>
+  <p class="small text-body-secondary mb-2">أرسله لموظفيك: يفتح صفحة الدخول ورمز المدرسة «<b class="num ltr"><?= e($code) ?></b>» مكتوب مسبقاً ومحفوظ على هاتفهم.</p>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <code class="ltr login-link-url" id="loginLink"><?= e($link) ?></code>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="copy" data-text="<?= e($link) ?>" data-done="نُسخ ✓"><i class="bi bi-clipboard"></i> <span>نسخ</span></button>
+    <a class="btn btn-sm btn-success" href="<?= e('https://wa.me/?text=' . rawurlencode($waText)) ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> إرسال عبر واتساب</a>
+  </div>
+</section>
 
 <div class="panel p-0">
   <table class="table align-middle mb-0 table-cards">

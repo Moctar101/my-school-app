@@ -136,6 +136,21 @@ CREATE TABLE `users` (
   CONSTRAINT `fk_users_employee` FOREIGN KEY (`school_id`, `employee_id`) REFERENCES `employees` (`school_id`, `id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- «تذكرني» 30 يوماً: الكعكة = selector.validator، ويُخزَّن هنا sha256(validator) فقط
+CREATE TABLE `remember_tokens` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` INT NOT NULL,
+  `selector` CHAR(24) NOT NULL,
+  `token_hash` CHAR(64) NOT NULL,
+  `device` VARCHAR(120) NOT NULL DEFAULT '',
+  `ua_hash` CHAR(64) NOT NULL,
+  `created_at` DATETIME NOT NULL,
+  `last_used_at` DATETIME NULL,
+  `expires_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`), UNIQUE KEY `uq_rt_selector` (`selector`), KEY `idx_rt_user` (`user_id`),
+  CONSTRAINT `fk_rt_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `staff_attendance` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `school_id` INT NOT NULL,

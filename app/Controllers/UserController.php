@@ -134,6 +134,9 @@ final class UserController extends Controller
         }
         $cols = implode(', ', array_map(static fn($k) => "`$k` = ?", array_keys($sets)));
         DB::run("UPDATE users SET $cols WHERE id = ? AND school_id = ?", [...array_values($sets), $id, sid()]);
+        if (!empty($d['password']) || !$active) {
+            Auth::forgetUser($id); // كلمة مرور جديدة أو تعطيل ⇒ يُلغى «تذكرني» على كل أجهزته
+        }
         Audit::log('update', 'user', $id, ['username' => $d['username'], 'role' => $d['role_id'], 'active' => $active, 'password_reset' => !empty($d['password'])]);
         $this->flash('success', 'تم حفظ الحساب.');
         $this->redirect('/users');

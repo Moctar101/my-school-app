@@ -20,4 +20,22 @@
     <p class="small text-body-secondary mt-2 mb-0">إن رأيت دخولاً لا تعرفه، غيّر كلمة المرور فوراً وأبلغ المدير.</p>
     <?php endif; ?>
   </section>
+  <section class="panel" id="devices">
+    <h2 class="h6 fw-bold mb-1">«تذكرني» على الأجهزة</h2>
+    <p class="small text-body-secondary">الأجهزة التي تدخل دون كلمة مرور لمدة 30 يوماً. ألغِ أي جهاز لا تعرفه أو لم يعد لك.</p>
+    <?php if (!$devices): ?><p class="small mb-0">لا يوجد جهاز محفوظ. فعّل «تذكرني» عند الدخول من هاتفك الشخصي.</p><?php else: ?>
+    <ul class="list-plain">
+      <?php foreach ($devices as $d): $isCur = $d['selector'] === $current; ?>
+        <li class="d-flex justify-content-between align-items-center gap-2 py-1">
+          <span><i class="bi bi-phone"></i> <b dir="ltr"><?= e($d['device'] ?: '?') ?></b><?= $isCur ? ' <span class="chip chip-good">هذا الجهاز</span>' : '' ?>
+            <br><small class="text-body-secondary">منذ <?= e(date_ar($d['created_at'])) ?> · آخر استعمال <?= $d['last_used_at'] ? e(date_ar($d['last_used_at'], true)) : '—' ?> · ينتهي <?= e(date_ar($d['expires_at'])) ?></small></span>
+          <form method="post" action="<?= e(url('/profile/devices/' . (int) $d['id'] . '/revoke')) ?>"><?= csrf_field() ?><button class="btn btn-sm btn-outline-danger">إلغاء</button></form>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+    <?php if (count($devices) > 1): ?>
+      <form method="post" action="<?= e(url('/profile/devices/revoke-all')) ?>" class="mt-2"><?= csrf_field() ?><button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> إلغاء على كل الأجهزة</button></form>
+    <?php endif; ?>
+    <?php endif; ?>
+  </section>
 </div>

@@ -43,6 +43,13 @@ function base_path_url(): string
 }
 
 /** بناء رابط داخلي مع معاملات اختيارية */
+/** رابط كامل (للمشاركة خارج التطبيق، مثل واتساب) */
+function full_url(string $path = '/'): string
+{
+    $host = preg_replace('/[^A-Za-z0-9.\-:]/', '', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    return (is_https() ? 'https://' : 'http://') . $host . url($path);
+}
+
 function url(string $path = '/', array $query = []): string
 {
     $url = base_path_url() . '/' . ltrim($path, '/');

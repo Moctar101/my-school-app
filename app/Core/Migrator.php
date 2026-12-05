@@ -18,7 +18,7 @@ final class Migrator
 {
     /** بنية المرحلة 2-أ (schema.sql) */
     public const BASELINE = 10;
-    public const VERSION = 10;
+    public const VERSION = 11;
 
     public static function ensure(): void
     {
@@ -46,7 +46,8 @@ final class Migrator
                 Logger::info('ERROR: database is older than schema baseline ' . self::BASELINE . ': recreate it from database/schema.sql');
                 return;
             }
-            // ترقيات ما بعد الإطلاق تُستدعى هنا بالترتيب، مثلاً: self::v11();
+            // ترقيات ما بعد الإطلاق تُستدعى هنا بالترتيب
+            self::v11();
             @file_put_contents($marker, (string) self::VERSION, LOCK_EX);
         } finally {
             if ($lock) {
@@ -55,6 +56,28 @@ final class Migrator
             }
         }
     }
+
+    /** 2-ب: أجهزة «تذكرني» (رمز مجزّأ: selector علني + validator مجزّأ) */
+    private static function v11(): void
+    {
+        if (!self::hasTable('remember_tokens')) {
+            DB::run(self::REMEMBER_DDL);
+        }
+    }
+
+    public const REMEMBER_DDL = "CREATE TABLE `remember_tokens` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` INT NOT NULL,
+  `selector` CHAR(24) NOT NULL,
+  `token_hash` CHAR(64) NOT NULL,
+  `device` VARCHAR(120) NOT NULL DEFAULT '',
+  `ua_hash` CHAR(64) NOT NULL,
+  `created_at` DATETIME NOT NULL,
+  `last_used_at` DATETIME NULL,
+  `expires_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`), UNIQUE KEY `uq_rt_selector` (`selector`), KEY `idx_rt_user` (`user_id`),
+  CONSTRAINT `fk_rt_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
     // ------------------------------------------------------------------
     // أدوات للترقيات القادمة
