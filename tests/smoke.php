@@ -27,6 +27,13 @@ function check(bool $cond, string $msg): void
     echo "  ✓ $msg\n";
 }
 
+/** آخر إصدار للقاعدة (Migrator::VERSION) دون تحميل التطبيق */
+function schema_latest(): string
+{
+    preg_match('/const VERSION = (\d+);/', (string) file_get_contents(__DIR__ . '/../app/Core/Migrator.php'), $m);
+    return $m[1];
+}
+
 function pdo(): PDO
 {
     static $pdo;
@@ -139,7 +146,7 @@ try {
     $surv->get('/login');
     $surv->post('/login', ['school_code' => 'najah', 'username' => 'surv', 'password' => 'Raqib2026xx']);
     $surv->get('/attendance/roll?class_id=' . $primary['id']);
-    $surv->post('/attendance/roll', ['class_id' => $primary['id'], 'date' => date('Y-m-d'), 'period' => 'اليوم كاملاً',
+    $surv->post('/attendance/roll', ['class_id' => $primary['id'], 'date' => date('Y-m-d'), 'period' => 'day',
         'status' => [$students[0] => 'absent', $students[1] => 'present']]);
     check(count(q('SELECT a.id FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id WHERE e.student_id = ?', [$students[0]])) === 1, 'تسجيل غياب تلميذ');
     $surv->get('/attendance/report?class_id=' . $primary['id']);

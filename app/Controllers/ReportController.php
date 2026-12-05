@@ -53,7 +53,7 @@ final class ReportController extends Controller
                              GROUP BY COALESCE(method, 'cash') ORDER BY total DESC", [sid(), $from, $to]);
 
         $data = [
-            'pageTitle' => 'التقرير المالي', 'from' => $from, 'to' => $to, 'income' => $income, 'expenses' => $expenses,
+            'pageTitle' => __('rapport_financier'), 'from' => $from, 'to' => $to, 'income' => $income, 'expenses' => $expenses,
             'salaries' => $salaries, 'net' => $income - $expenses - $salaries, 'months' => $months,
             'byClass' => $byClass, 'byCategory' => $byCategory, 'byType' => $byType, 'byMethod' => $byMethod,
         ];

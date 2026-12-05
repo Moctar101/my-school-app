@@ -26,7 +26,7 @@ final class TeacherController extends Controller
     {
         $me = Teacher::me();
         if (!$me) {
-            View::error(403, 'حسابك غير مرتبط بملف أستاذ نشط. تواصل مع مدير المدرسة.');
+            View::error(403, __('votre_compte_n_est_lie_a'));
             exit;
         }
         return $me;
@@ -34,7 +34,7 @@ final class TeacherController extends Controller
 
     private function deny(): never
     {
-        View::error(403, 'هذا القسم أو هذه المادة ليسا من إسناداتك.');
+        View::error(403, __('cette_classe_ou_cette_matiere_ne'));
         exit;
     }
 
@@ -94,19 +94,19 @@ final class TeacherController extends Controller
             $byClass[(int) $a['class_id']]['subjects'][] = $a;
         }
         $today = DB::all(
-            "SELECT a.period, c.name AS class_name, s.name_ar AS subject_name,
+            "SELECT a.period, c.name AS class_name, " . subject_sql('s') . " AS subject_name,
                     SUM(a.status = 'absent') AS absent, SUM(a.status = 'late') AS late
              FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id JOIN classes c ON c.id = e.class_id
              LEFT JOIN subjects s ON s.id = a.subject_id
              WHERE a.school_id = ? AND a.date = ? AND a.recorded_by = ?
-             GROUP BY a.period, c.name, s.name_ar ORDER BY a.period",
+             GROUP BY a.period, c.name, s.id, s.name_ar, s.name_fr ORDER BY a.period",
             [sid(), today(), \App\Core\Auth::id()]
         );
         $locks = [];
-        foreach (Result::TERMS as $t => $label) {
+        foreach (Result::terms() as $t => $label) {
             $locks[$t] = Teacher::lockDate($t);
         }
-        $this->view('teacher/home', ['pageTitle' => 'مساحة الأستاذ', 'me' => $me, 'byClass' => $byClass, 'today' => $today, 'locks' => $locks]);
+        $this->view('teacher/home', ['pageTitle' => __('espace_enseignant'), 'me' => $me, 'byClass' => $byClass, 'today' => $today, 'locks' => $locks]);
     }
 
     // ---------------- غياب الحصة ----------------
@@ -115,20 +115,35 @@ final class TeacherController extends Controller
     private static function periods(array $class): array
     {
         return array_values(array_filter(AttendanceController::periodsFor($class),
-            static fn($p) => Curriculum::isPrimary($class['level_code']) || $p !== 'اليوم كاملاً'));
+            static fn($p) => Curriculum::isPrimary($class['level_code']) || $p !== 'day'));
     }
 
     public function attendance(): void
     {
         $me = $this->me();
         $mine = Teacher::assignments((int) $me['id']);
-        [$assign, $class, $subject] = $this->pick($mine, $_GET);
+        $src = $_GET;
+        // بلا اختيار صريح: الحصة الجارية (أو آخر حصة بدأت اليوم) من جدول الحصص
+        $now = null;
+        if (empty($src['a']) && empty($src['class_id']) && empty($src['period'])
+            && ($this->queryDate('date') ?? today()) === today()
+            && ($now = \App\Models\Timetable::currentFor((int) $me['id']))) {
+            $src['class_id'] = $now['class_id'];
+            $src['subject_id'] = $now['subject_id'];
+        }
+        [$assign, $class, $subject] = $this->pick($mine, $src);
         $date = $this->queryDate('date') ?? today();
         if ($date > today()) {
             $date = today();
         }
         $periods = $class ? self::periods($class) : [];
         $period = in_array($this->query('period'), $periods, true) ? $this->query('period') : ($periods[0] ?? '');
+        if ($now && $class && (int) $class['id'] === $now['class_id']) {
+            $guess = Curriculum::isPrimary($class['level_code']) ? ($now['start'] < '12:00' ? 'am' : 'pm') : 's' . $now['num'];
+            $period = in_array($guess, $periods, true) ? $guess : $period;
+        } else {
+            $now = null;
+        }
         $students = [];
         $existing = [];
         $absentees = [];
@@ -149,16 +164,16 @@ final class TeacherController extends Controller
                     $g = primary_guardian($s);
                     $absentees[] = ['name' => $s['full_name'], 'status' => $st, 'wa' => wa_link($g['phone'], fill_template($tpl, [
                         'guardian' => $g['name'], 'student' => $s['full_name'], 'class' => $class['name'],
-                        'date' => weekday_ar($date) . ' ' . $date . ' — ' . $period . ' (' . $subject['name_ar'] . ')' . ($st === 'late' ? ' (تأخر)' : ''),
-                        'school' => setting('school_name', ''),
+                        'date' => weekday_ar($date) . ' ' . $date . ' — ' . period_name($period) . ' (' . subject_name($subject) . ')' . ($st === 'late' ? __('retard') : ''),
+                        'school' => school_name(),
                     ]))];
                 }
             }
         }
         $this->view('teacher/attendance', [
-            'pageTitle' => 'غياب الحصة', 'mine' => $mine, 'class' => $class, 'subject' => $subject, 'students' => $students,
+            'pageTitle' => __('absences_de_la_seance'), 'mine' => $mine, 'class' => $class, 'subject' => $subject, 'students' => $students,
             'existing' => $existing, 'absentees' => $absentees, 'date' => $date, 'period' => $period, 'periods' => $periods,
-            'saved' => $class && $existing !== [],
+            'saved' => $class && $existing !== [], 'ttNow' => $now,
         ]);
     }
 
@@ -174,7 +189,7 @@ final class TeacherController extends Controller
             'period' => 'required|in:' . implode(',', self::periods($class)),
         ]);
         if (!$err && ($d['date'] > today() || $d['date'] < date('Y-m-d', strtotime('-7 days')))) {
-            $err['date'] = 'يسجّل الأستاذ غياب اليوم أو الأيام السبعة الماضية فقط.';
+            $err['date'] = __('l_enseignant_ne_saisit_les_absences');
         }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
@@ -199,7 +214,7 @@ final class TeacherController extends Controller
         $counts = AttendanceController::storeRoll($class, $d['date'], $d['period'], (int) $subject['id'], $statuses, []);
         Audit::log('update', 'attendance', (int) $class['id'], ['date' => $d['date'], 'period' => $d['period'], 'subject' => (int) $subject['id'],
             'absent' => $counts['absent'], 'late' => $counts['late']]);
-        $this->flash('success', sprintf('حُفظت الحصة: %d غائب و%d متأخر من أصل %d.', $counts['absent'], $counts['late'], $counts['total']));
+        $this->flash('success', sprintf(__('seance_enregistree_d_absent_s_et'), $counts['absent'], $counts['late'], $counts['total']));
         $this->redirect('/teacher/attendance', ['class_id' => $class['id'], 'subject_id' => $subject['id'], 'date' => $d['date'], 'period' => $d['period']]);
     }
 
@@ -220,9 +235,9 @@ final class TeacherController extends Controller
         // لا نمرر للعرض إلا الاسم ومعرّف التسجيل
         $students = array_map(static fn($s) => ['id' => (int) $s['id'], 'full_name' => $s['full_name'], 'enrollment_id' => (int) $s['enrollment_id']], $students);
         $this->view('results/entry', [
-            'pageTitle' => 'درجاتي', 'classes' => [], 'mine' => $mine, 'assign' => $assign, 'class' => $class, 'plan' => $plan, 'subject' => $subject,
+            'pageTitle' => __('mes_notes'), 'classes' => [], 'mine' => $mine, 'assign' => $assign, 'class' => $class, 'plan' => $plan, 'subject' => $subject,
             'students' => $students, 'existing' => $subject ? ResultController::existing($students, (int) $subject['id'], $term) : [],
-            'term' => $term, 'evals' => Curriculum::evaluations($class['level_code'] ?? null), 'terms' => Result::TERMS,
+            'term' => $term, 'evals' => Curriculum::evaluations($class['level_code'] ?? null), 'terms' => Result::terms(),
             'max' => $subject ? (Curriculum::isPrimary($class['level_code']) ? (float) $subject['max_score'] : 20.0) : 20.0,
             'action' => '/teacher/grades', 'teacher' => true,
             'locked' => $assign ? Teacher::locked($assign, $term) : false, 'lockInfo' => $assign ? Teacher::lockInfo($assign, $term) : '',
@@ -241,18 +256,18 @@ final class TeacherController extends Controller
         $back = ['class_id' => $class['id'], 'subject_id' => $subject['id'], 'term' => $term];
         if (Teacher::locked($assign, $term)) {
             Audit::log('denied', 'result', (int) $subject['id'], ['reason' => 'grade_lock', 'class_id' => $class['id'], 'term' => $term]);
-            $this->flash('danger', 'نقاط هذا الفصل مقفلة منذ ' . date_ar((string) Teacher::lockDate($term)) . '. لم يُحفظ شيء؛ اطلب إذناً من المدير.');
+            $this->flash('danger', __('les_notes_de_ce_trimestre_sont') . date_ar((string) Teacher::lockDate($term)) . __('rien_n_a_ete_enregistre_demandez'));
             $this->redirect('/teacher/grades', $back);
         }
         $r = ResultController::storeGrid($class, $subject, $term, $_POST);
         if ($r === null) {
-            $this->flash('danger', 'بيانات غير صالحة.');
+            $this->flash('danger', __('donnees_invalides'));
             $this->redirect('/teacher/grades', $back);
         }
         [$saved, $bad, $max] = $r;
         $this->flash($bad ? 'warning' : 'success', $bad
-            ? "تم حفظ {$saved} درجة. {$bad} درجة غير صالحة (يجب أن تكون بين 0 و " . num($max, 0) . ') ولم تُحفظ.'
-            : "تم حفظ {$saved} درجة لمادة «{$subject['name_ar']}».");
+            ? __('msg.grades_saved_bad', ['saved' => $saved, 'bad' => $bad, 'max' => num($max, 0)])
+            : __('msg.grades_saved', ['saved' => $saved, 'subject' => subject_name($subject)]));
         // «حفظ والتالية»: الإسناد التالي (قسم/مادة) للأستاذ
         if (!empty($_POST['next'])) {
             foreach ($mine as $i => $a) {

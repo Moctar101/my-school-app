@@ -47,7 +47,7 @@ final class SalaryController extends Controller
             [sid(), date('Y-m-01'), date('Y-m-t')]
         );
         $this->view('salaries/index', [
-            'pageTitle' => 'الرواتب', 'f' => $f, 'pg' => $pg, 'employees' => $employees, 'unpaid' => $unpaid,
+            'pageTitle' => __('salaires'), 'f' => $f, 'pg' => $pg, 'employees' => $employees, 'unpaid' => $unpaid,
             'rows' => DB::all(
                 "SELECT s.*, e.full_name AS employee_name, e.role AS employee_role FROM salaries s
                  JOIN employees e ON e.id = s.employee_id WHERE $w ORDER BY s.date DESC, s.id DESC LIMIT ? OFFSET ?",
@@ -67,7 +67,7 @@ final class SalaryController extends Controller
             'note'        => 'nullable|string|max:255',
         ]);
         if (!$err && !DB::find('employees', (int) $d['employee_id'])) {
-            $err['employee_id'] = 'الموظف غير موجود.';
+            $err['employee_id'] = __('employe_introuvable');
         }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
@@ -81,7 +81,7 @@ final class SalaryController extends Controller
         $d = $this->validated();
         $id = DB::insert('salaries', $d + ['paid_by' => Auth::id()]);
         Audit::log('create', 'salary', $id, ['employee_id' => $d['employee_id'], 'amount' => $d['amount']]);
-        $this->flash('success', 'تم تسجيل الراتب.');
+        $this->flash('success', __('salaire_enregistre'));
         if (!empty($_POST['print'])) {
             $this->redirect('/salaries/' . $id . '/receipt');
         }
@@ -94,7 +94,7 @@ final class SalaryController extends Controller
         $d = $this->validated();
         DB::update('salaries', $d, $id);
         Audit::log('update', 'salary', $id, ['from' => $old['amount'], 'to' => $d['amount']]);
-        $this->flash('success', 'تم تعديل الراتب.');
+        $this->flash('success', __('salaire_modifie'));
         $this->back('/salaries');
     }
 
@@ -103,7 +103,7 @@ final class SalaryController extends Controller
         $old = DB::find('salaries', $id) ?? $this->notFound();
         DB::delete('salaries', $id);
         Audit::log('delete', 'salary', $id, ['employee_id' => $old['employee_id'], 'amount' => $old['amount']]);
-        $this->flash('success', 'تم حذف الراتب.');
+        $this->flash('success', __('salaire_supprime'));
         $this->back('/salaries');
     }
 
@@ -114,13 +114,13 @@ final class SalaryController extends Controller
              JOIN employees e ON e.id = s.employee_id LEFT JOIN users u ON u.id = s.paid_by WHERE s.id = ? AND s.school_id = ?',
             [$id, sid()]
         ) ?? $this->notFound();
-        $label = ($s['salary_type'] === 'hourly' ? 'أجر بالساعة' : 'راتب شهر') . ' ' . month_name((int) substr((string) $s['date'], 5, 2)) . ' ' . substr((string) $s['date'], 0, 4);
+        $label = ($s['salary_type'] === 'hourly' ? __('remuneration_horaire') : __('salaire_du_mois')) . ' ' . month_name((int) substr((string) $s['date'], 5, 2)) . ' ' . substr((string) $s['date'], 0, 4);
         $this->view('receipts/receipt', [
-            'pageTitle' => 'وصل راتب', 'type' => 'salary', 'auto' => false,
+            'pageTitle' => __('recu_de_salaire'), 'type' => 'salary', 'auto' => false,
             'number' => 'S-' . str_pad((string) $s['id'], 6, '0', STR_PAD_LEFT),
-            'party' => ['اسم الموظف' => $s['full_name'], 'الوظيفة' => employee_role_label($s['role']), 'الهاتف' => $s['phone'] ?: '—'],
+            'party' => [__('field.employee_name') => $s['full_name'], __('fonction') => employee_role_label($s['role']), __('telephone') => $s['phone'] ?: '—'],
             'lines' => [['label' => $label, 'amount' => (float) $s['amount'], 'date' => $s['date'], 'note' => $s['note']]],
-            'by' => $s['paid_by_name'] ?? '', 'backUrl' => url('/salaries'), 'signLabel' => 'توقيع المستفيد',
+            'by' => $s['paid_by_name'] ?? '', 'backUrl' => url('/salaries'), 'signLabel' => __('signature_du_beneficiaire'),
         ], 'print');
     }
 
@@ -129,8 +129,8 @@ final class SalaryController extends Controller
         $f = $this->filters();
         [$w, $p] = $this->where($f);
         Audit::log('export', 'salary');
-        Csv::download('salaries', ['الرقم', 'التاريخ', 'الموظف', 'الوظيفة', 'النوع', 'المبلغ', 'ملاحظات'], array_map(
-            static fn($r) => [$r['id'], $r['date'], $r['employee_name'], employee_role_label($r['employee_role']), $r['salary_type'] === 'hourly' ? 'بالساعة' : 'شهري', $r['amount'], $r['note']],
+        Csv::download('salaries', [__('n'), __('date'), __('employe'), __('fonction'), __('type'), __('montant'), __('remarques')], array_map(
+            static fn($r) => [$r['id'], $r['date'], $r['employee_name'], employee_role_label($r['employee_role']), $r['salary_type'] === 'hourly' ? __('a_l_heure') : __('mensuel'), $r['amount'], $r['note']],
             DB::all("SELECT s.*, e.full_name AS employee_name, e.role AS employee_role FROM salaries s JOIN employees e ON e.id = s.employee_id WHERE $w ORDER BY s.date DESC", $p)
         ));
     }

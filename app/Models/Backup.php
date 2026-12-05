@@ -72,7 +72,7 @@ final class Backup
             @mkdir($dir, 0775, true);
         }
         $base = 'backup-' . preg_replace('/[^a-z0-9\-]/', '', (string) $data['school']['code']) . '-' . date('Y-m-d');
-        if (class_exists(\ZipArchive::class)) {
+        if (\App\Core\Spreadsheet::zip()) {
             $tmp = $dir . '/' . bin2hex(random_bytes(8)) . '.zip';
             $zip = new \ZipArchive();
             $zip->open($tmp, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
@@ -96,21 +96,21 @@ final class Backup
     public static function read(string $path): array
     {
         if (!is_file($path) || filesize($path) > self::MAX_UPLOAD) {
-            throw new \RuntimeException('الملف غير موجود أو أكبر من ' . (self::MAX_UPLOAD >> 20) . ' ميغابايت.');
+            throw new \RuntimeException(__('fichier_introuvable_ou_depassant') . (self::MAX_UPLOAD >> 20) . __('mo'));
         }
         $head = (string) file_get_contents($path, false, null, 0, 4);
         $files = [];
         if (str_starts_with($head, "PK\x03\x04")) {
-            if (!class_exists(\ZipArchive::class)) {
-                throw new \RuntimeException('الخادم لا يدعم ملفات ZIP.');
+            if (!\App\Core\Spreadsheet::zip()) {
+                throw new \RuntimeException(__('le_serveur_ne_prend_pas_en'));
             }
             $zip = new \ZipArchive();
             if ($zip->open($path) !== true) {
-                throw new \RuntimeException('ملف ZIP تالف.');
+                throw new \RuntimeException(__('fichier_zip_endommage'));
             }
             $st = $zip->statName('data.json');
             if (!$st || $st['size'] > 200 * 1024 * 1024) {
-                throw new \RuntimeException('الملف لا يحتوي data.json صالحاً.');
+                throw new \RuntimeException(__('le_fichier_ne_contient_pas_de'));
             }
             $json = (string) $zip->getFromName('data.json');
             for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -131,13 +131,13 @@ final class Backup
         try {
             $data = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            throw new \RuntimeException('ملف النسخة غير مقروء (JSON غير صالح).');
+            throw new \RuntimeException(__('fichier_de_sauvegarde_illisible_json_inv'));
         }
         if (!is_array($data) || ($data['format'] ?? '') !== self::FORMAT || !is_array($data['tables'] ?? null) || !isset($data['school']['id'])) {
-            throw new \RuntimeException('هذا ليس ملف نسخة احتياطية لمدرسة من هذه المنصة.');
+            throw new \RuntimeException(__('ce_n_est_pas_une_sauvegarde'));
         }
         if ((int) ($data['version'] ?? 0) > self::VERSION) {
-            throw new \RuntimeException('النسخة من إصدار أحدث من المنصة.');
+            throw new \RuntimeException(__('la_sauvegarde_provient_d_une_version'));
         }
         return ['data' => $data, 'files' => $files];
     }
@@ -151,23 +151,23 @@ final class Backup
         $problems = [];
         $src = (int) $data['school']['id'];
         if ($src !== $targetId) {
-            $problems[] = 'النسخة لمدرسة أخرى («' . ($data['school']['name'] ?? '?') . '»، الرمز ' . ($data['school']['code'] ?? '?') . '). لا تُسترجع إلا في مدرستها.';
+            $problems[] = __('sauvegarde_d_un_autre_etablissement') . ($data['school']['name'] ?? '?') . __('code') . ($data['school']['code'] ?? '?') . __('elle_ne_peut_etre_restauree_que');
         }
         $counts = [];
         foreach ($data['tables'] as $t => $rows) {
             if (!in_array($t, School::DATA_TABLES, true)) {
-                $problems[] = "جدول غير معروف في النسخة: $t";
+                $problems[] = __('bk.unknown_table', ['t' => $t]);
                 continue;
             }
             if (!is_array($rows)) {
-                $problems[] = "بيانات تالفة في الجدول $t";
+                $problems[] = __('bk.corrupt_table', ['t' => $t]);
                 continue;
             }
             $counts[$t] = count($rows);
             $ids = [];
             foreach ($rows as $r) {
                 if (!is_array($r) || (int) ($r['school_id'] ?? 0) !== $src) {
-                    $problems[] = "سطر لا ينتمي إلى المدرسة في الجدول $t";
+                    $problems[] = __('bk.foreign_row', ['t' => $t]);
                     break;
                 }
                 if (isset($r['id'])) {
@@ -178,18 +178,18 @@ final class Backup
             foreach (array_chunk($ids, 500) as $chunk) {
                 $n = (int) DB::value("SELECT COUNT(*) FROM `$t` WHERE id IN (" . DB::placeholders($chunk) . ') AND (school_id IS NULL OR school_id <> ?)', [...$chunk, $targetId]);
                 if ($n > 0) {
-                    $problems[] = "$n سطراً في الجدول $t معرّفاتها مستعملة لمدرسة أخرى.";
+                    $problems[] = __('bk.ids_taken', ['n' => $n, 't' => $t]);
                     break;
                 }
             }
         }
         foreach (School::DATA_TABLES as $t) {
-            if (!array_key_exists($t, $data['tables'])) {
-                $problems[] = "الجدول $t غائب عن النسخة.";
+            if (!array_key_exists($t, $data['tables']) && !in_array($t, School::LATER_TABLES, true)) {
+                $problems[] = __('bk.missing_table', ['t' => $t]);
             }
         }
         if (!array_filter($data['tables']['users'] ?? [], static fn($u) => (int) ($u['role_id'] ?? 0) === 1 && (int) ($u['is_active'] ?? 0) === 1)) {
-            $problems[] = 'لا يوجد في النسخة حساب مدير نشط.';
+            $problems[] = __('la_sauvegarde_ne_contient_aucun_compte');
         }
         return ['problems' => array_values(array_unique($problems)), 'counts' => $counts];
     }
@@ -215,7 +215,7 @@ final class Backup
         DB::transaction(static function () use ($data, $targetId, $userIds, $userRefs, &$inserted) {
             School::wipe($targetId);
             foreach (array_reverse(School::DATA_TABLES) as $t) {
-                $rows = $data['tables'][$t];
+                $rows = $data['tables'][$t] ?? [];   // جدول أحدث من النسخة ⇒ فارغ
                 $cols = self::columns($t);
                 $inserted[$t] = 0;
                 if (!$rows) {
@@ -233,6 +233,9 @@ final class Backup
                             if (isset($r[$c]) && !in_array((int) $r[$c], $userIds, true)) {
                                 $r[$c] = null;
                             }
+                        }
+                        if ($t === 'attendance_students' && isset($r['period'])) {
+                            $r['period'] = period_code((string) $r['period']); // نسخة أقدم من الإصدار 12
                         }
                         foreach ($use as $c) {
                             $params[] = $c === 'school_id' ? $targetId : ($r[$c] ?? null);

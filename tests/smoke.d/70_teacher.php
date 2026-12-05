@@ -79,7 +79,7 @@ $active = array_column(q('SELECT e.id, e.student_id FROM enrollments e JOIN stud
 $e1 = (int) array_values($active)[0];
 $t1->get('/teacher');
 $t1->post('/teacher/grades', ['class_id' => $college['id'], 'subject_id' => $subB, 'term' => '3', 'score' => ['فرض1' => [$e1 => '19']]], 403);
-$t1->post('/teacher/attendance', ['class_id' => $primary['id'], 'subject_id' => $subA, 'date' => date('Y-m-d'), 'period' => 'اليوم كاملاً'], 403);
+$t1->post('/teacher/attendance', ['class_id' => $primary['id'], 'subject_id' => $subA, 'date' => date('Y-m-d'), 'period' => 'day'], 403);
 check(!q('SELECT id FROM results WHERE enrollment_id = ? AND subject_id = ? AND term = 3', [$e1, $subB]), 'حفظ درجات مادة أستاذ آخر: 403 ولا شيء يُحفظ');
 
 echo "== 2-4: درجات الأستاذ وقفل النقاط\n";
@@ -123,12 +123,12 @@ $ids = array_keys($active);
 [$abs, $pres] = [$ids[0], $ids[1]];
 $phones = array_column(q('SELECT id, guardian_phone FROM students WHERE id IN (?, ?)', [$abs, $pres]), 'guardian_phone', 'id');
 $t1->get('/teacher/attendance?a=' . $asgA);
-check(str_contains($t1->last, 'الحصة 1') && !str_contains($t1->last, '<option>اليوم كاملاً') && !str_contains($t1->last, $phones[$abs]) && !str_contains($t1->last, $phones[$pres]),
+check(str_contains($t1->last, '>الحصة 1<') && !str_contains($t1->last, 'value="day"') && !str_contains($t1->last, $phones[$abs]) && !str_contains($t1->last, $phones[$pres]),
     'نموذج الحصة: حصص فقط ولا هواتف قبل الحفظ');
-$roll = ['class_id' => $college['id'], 'subject_id' => $subA, 'date' => date('Y-m-d'), 'period' => 'الحصة 2'];
+$roll = ['class_id' => $college['id'], 'subject_id' => $subA, 'date' => date('Y-m-d'), 'period' => 's2'];
 $t1->post('/teacher/attendance', $roll + ['status' => [$abs => 'absent', $pres => 'excused']]);
 $rows = q('SELECT e.student_id, a.status, a.subject_id, a.recorded_by FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id
-           WHERE e.class_id = ? AND a.date = ? AND a.period = ?', [$college['id'], date('Y-m-d'), 'الحصة 2']);
+           WHERE e.class_id = ? AND a.date = ? AND a.period = ?', [$college['id'], date('Y-m-d'), 's2']);
 $by = array_column($rows, null, 'student_id');
 check(count($rows) === 2 && $by[$abs]['status'] === 'absent' && (int) $by[$abs]['subject_id'] === $subA, 'الحصة محفوظة بمادة الأستاذ');
 check($by[$pres]['status'] === 'absent', '«مبرر» ليس للأستاذ (يُحفظ غياباً)');
@@ -136,10 +136,10 @@ $t1->post('/teacher/attendance', $roll + ['status' => [$abs => 'absent']]);
 $t1->follow();
 check(str_contains($t1->last, 'wa.me/222' . $phones[$abs]) && !str_contains($t1->last, (string) $phones[$pres]), 'بعد الحفظ: رابط واتساب لولي الغائب فقط، وهاتف ولي الحاضر لا يظهر');
 // المراقب يبرر الغياب ⇒ الأستاذ لا يغيّره
-$surv->post('/attendance/roll', ['class_id' => $college['id'], 'date' => date('Y-m-d'), 'period' => 'الحصة 2', 'subject_id' => $subA, 'status' => [$abs => 'excused']]);
+$surv->post('/attendance/roll', ['class_id' => $college['id'], 'date' => date('Y-m-d'), 'period' => 's2', 'subject_id' => $subA, 'status' => [$abs => 'excused']]);
 $t1->post('/teacher/attendance', $roll + ['status' => [$abs => 'present']]);
 check(q('SELECT a.status FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id WHERE e.student_id = ? AND a.period = ? AND a.date = ?',
-    [$abs, 'الحصة 2', date('Y-m-d')])[0]['status'] === 'excused', 'الغياب المبرر من الإدارة يبقى كما هو');
+    [$abs, 's2', date('Y-m-d')])[0]['status'] === 'excused', 'الغياب المبرر من الإدارة يبقى كما هو');
 $t1->post('/teacher/attendance', array_merge($roll, ['date' => date('Y-m-d', strtotime('+1 day'))]));
 check(str_contains($t1->follow(), 'الأيام السبعة'), 'لا تسجيل في تاريخ مستقبلي');
 $t1->get('/teacher');

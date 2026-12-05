@@ -7,21 +7,33 @@ namespace App\Core;
 final class Audit
 {
     public const LABELS = [
-        'login' => 'تسجيل دخول', 'logout' => 'تسجيل خروج', 'login_failed' => 'محاولة دخول فاشلة',
-        'login_blocked' => 'حظر مؤقت بعد محاولات فاشلة', 'forbidden' => 'محاولة وصول غير مسموح',
-        'create' => 'إضافة', 'update' => 'تعديل', 'delete' => 'حذف', 'password_change' => 'تغيير كلمة المرور',
-        'settings' => 'تعديل الإعدادات', 'export' => 'تصدير بيانات', 'register' => 'تسجيل مدرسة جديدة',
-        'impersonate' => 'دخول المالك للدعم الفني', 'activate' => 'تفعيل', 'suspend' => 'إيقاف', 'subscription' => 'اشتراك',
-        'import' => 'استيراد من ملف', 'archive' => 'أرشفة', 'restore' => 'استرجاع من الأرشيف', 'backup' => 'نسخة احتياطية', 'restore_backup' => 'استرجاع نسخة احتياطية',
-        'unlock' => 'إذن تعديل بعد القفل', 'lock' => 'سحب إذن التعديل', 'denied' => 'رفض (نقاط مقفلة)',
+        'login' => 'audit.action.login', 'logout' => 'audit.action.logout', 'login_failed' => 'audit.action.login_failed',
+        'login_blocked' => 'audit.action.login_blocked', 'forbidden' => 'audit.action.forbidden',
+        'create' => 'audit.action.create', 'update' => 'audit.action.update', 'delete' => 'audit.action.delete', 'password_change' => 'audit.action.password_change',
+        'settings' => 'audit.action.settings', 'export' => 'audit.action.export', 'register' => 'audit.action.register',
+        'impersonate' => 'audit.action.impersonate', 'activate' => 'audit.action.activate', 'suspend' => 'audit.action.suspend', 'subscription' => 'audit.action.subscription',
+        'import' => 'audit.action.import', 'archive' => 'audit.action.archive', 'restore' => 'audit.action.restore', 'backup' => 'audit.action.backup', 'restore_backup' => 'audit.action.restore_backup',
+        'unlock' => 'audit.action.unlock', 'lock' => 'audit.action.lock', 'denied' => 'audit.action.denied',
     ];
 
     public const ENTITIES = [
-        'user' => 'مستخدم', 'student' => 'تلميذ', 'payment' => 'دفعة', 'expense' => 'مصروف',
-        'salary' => 'راتب', 'employee' => 'موظف', 'attendance' => 'غياب', 'result' => 'نتيجة',
-        'class' => 'قسم', 'year' => 'سنة دراسية', 'subject' => 'مادة', 'settings' => 'الإعدادات', 'route' => 'صفحة',
-        'school' => 'مدرسة', 'platform' => 'المنصة', 'assignment' => 'إسناد مادة', 'grade_lock' => 'قفل النقاط',
+        'user' => 'audit.entity.user', 'student' => 'audit.entity.student', 'payment' => 'audit.entity.payment', 'expense' => 'audit.entity.expense',
+        'salary' => 'audit.entity.salary', 'employee' => 'audit.entity.employee', 'attendance' => 'audit.entity.attendance', 'result' => 'audit.entity.result',
+        'class' => 'audit.entity.class', 'year' => 'audit.entity.year', 'subject' => 'audit.entity.subject', 'settings' => 'audit.entity.settings', 'route' => 'audit.entity.route',
+        'school' => 'audit.entity.school', 'platform' => 'audit.entity.platform', 'assignment' => 'audit.entity.assignment', 'grade_lock' => 'audit.entity.grade_lock',
     ];
+
+    /** @return array<string,string> مترجمة بلغة الواجهة */
+    public static function labels(): array
+    {
+        return array_map(static fn($k) => __($k), self::LABELS);
+    }
+
+    /** @return array<string,string> مترجمة بلغة الواجهة */
+    public static function entities(): array
+    {
+        return array_map(static fn($k) => __($k), self::ENTITIES);
+    }
 
     public static function log(string $action, string $entity, ?int $entityId = null, array $details = [], $schoolId = false): void
     {

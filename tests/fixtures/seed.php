@@ -65,7 +65,7 @@ foreach ([[1, ['1AF', '6AF', '1AC']], [$b, ['4AF', '3AC', '1AL']]] as [$sid, $le
                 $q('INSERT INTO payments (school_id, enrollment_id, amount, period, paid_at, method) VALUES (?,?,?,?,CURDATE(),?)', [$sid, $st, $sid === 1 ? 1500 : 1200, date('Y') . '-10-01', ['cash', 'bankily', 'masrvi'][$i % 3]]);
             }
             if ($i % 5 === 0) {
-                $q('INSERT INTO attendance_students (school_id, enrollment_id, date, period, status) VALUES (?,?,CURDATE(),"اليوم كاملاً","absent")', [$sid, $st]);
+                $q('INSERT INTO attendance_students (school_id, enrollment_id, date, period, status) VALUES (?,?,CURDATE(),"day","absent")', [$sid, $st]);
             }
         }
     }

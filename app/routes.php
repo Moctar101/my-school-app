@@ -22,6 +22,8 @@ const OWNER = Router::OWNER;
 // ---------------- عام ----------------
 $router->get('/login', [C\AuthController::class, 'showLogin'], Router::PUBLIC);
 $router->post('/login', [C\AuthController::class, 'login'], Router::PUBLIC);
+$router->post('/lang', [C\AuthController::class, 'setLocale'], Router::PUBLIC);
+$router->get('/s/{code}', [C\AuthController::class, 'schoolLink'], Router::PUBLIC);
 $router->get('/register', [C\RegisterController::class, 'show'], Router::PUBLIC);
 $router->post('/register', [C\RegisterController::class, 'store'], Router::PUBLIC);
 $router->get('/setup', [C\SetupController::class, 'show'], Router::PUBLIC);
@@ -30,6 +32,8 @@ $router->get('/logo', [C\MediaController::class, 'logo'], Router::PUBLIC);
 $router->post('/logout', [C\AuthController::class, 'logout'], Router::EVERYONE);
 $router->get('/profile', [C\ProfileController::class, 'show'], Router::EVERYONE);
 $router->post('/profile/password', [C\ProfileController::class, 'password'], Router::EVERYONE);
+$router->post('/profile/devices/{id}/revoke', [C\ProfileController::class, 'revokeDevice'], Router::EVERYONE);
+$router->post('/profile/devices/revoke-all', [C\ProfileController::class, 'revokeAll'], Router::EVERYONE);
 
 // روابط النسخة القديمة
 foreach (['/admin', '/admin/dashboard', '/observer', '/observer/dashboard', '/dashboard'] as $old) {
@@ -156,12 +160,27 @@ $router->get('/backup/download', [C\BackupController::class, 'download'], ADMIN)
 
 // الأساتذة: الإسناد وقفل النقاط (المدير)
 $router->get('/teachers', [C\AssignmentController::class, 'index'], ADMIN);
+
+// جدول الحصص
+$router->get('/timetable', [C\TimetableController::class, 'index'], STAFF);
+$router->post('/timetable/save', [C\TimetableController::class, 'save'], STAFF);
+$router->get('/timetable/setup', [C\TimetableController::class, 'setup'], STAFF);
+$router->post('/timetable/setup', [C\TimetableController::class, 'saveSetup'], STAFF);
+$router->get('/timetable/hours', [C\TimetableController::class, 'hours'], STAFF);
+$router->post('/timetable/hours', [C\TimetableController::class, 'saveHours'], STAFF);
+$router->get('/timetable/availability', [C\TimetableController::class, 'availability'], STAFF);
+$router->post('/timetable/availability', [C\TimetableController::class, 'saveAvailability'], STAFF);
+$router->get('/timetable/generate', [C\TimetableController::class, 'generate'], STAFF);
+$router->post('/timetable/generate', [C\TimetableController::class, 'saveGenerated'], STAFF);
+$router->get('/timetable/print', [C\TimetableController::class, 'print'], STAFF);
+
 $router->post('/teachers/assign', [C\AssignmentController::class, 'save'], ADMIN);
 $router->post('/teachers/locks', [C\AssignmentController::class, 'locks'], ADMIN);
 $router->post('/teachers/assignments/{id}/unlock', [C\AssignmentController::class, 'unlock'], ADMIN);
 
 // مساحة الأستاذ
 $router->get('/teacher', [C\TeacherController::class, 'home'], TEACHER);
+$router->get('/teacher/timetable', [C\TimetableController::class, 'mine'], TEACHER);
 $router->get('/teacher/attendance', [C\TeacherController::class, 'attendance'], TEACHER);
 $router->post('/teacher/attendance', [C\TeacherController::class, 'saveAttendance'], TEACHER);
 $router->get('/teacher/grades', [C\TeacherController::class, 'grades'], TEACHER);
@@ -193,5 +212,6 @@ $router->post('/platform/users/{id}/toggle', [C\PlatformController::class, 'togg
 $router->get('/platform/settings', [C\PlatformController::class, 'settings'], OWNER);
 $router->post('/platform/settings', [C\PlatformController::class, 'saveSettings'], OWNER);
 $router->get('/platform/logs', [C\PlatformController::class, 'logs'], OWNER);
+$router->get('/platform/system', [C\SystemController::class, 'index'], OWNER);
 $router->post('/platform/logs/clear', [C\PlatformController::class, 'clearLogs'], OWNER);
 $router->get('/platform/audit', [C\PlatformController::class, 'audit'], OWNER);

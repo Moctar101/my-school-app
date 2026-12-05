@@ -12,7 +12,7 @@ final class AuditController extends Controller
 {
     public function index(): void
     {
-        $action = array_key_exists((string) $this->query('action'), Audit::LABELS) ? $this->query('action') : '';
+        $action = array_key_exists((string) $this->query('action'), Audit::labels()) ? $this->query('action') : '';
         $userId = $this->queryInt('user_id');
         $w = ['a.school_id = ?'];
         $p = [sid()];
@@ -27,7 +27,7 @@ final class AuditController extends Controller
         $where = implode(' AND ', $w);
         $pg = new Paginator((int) DB::value("SELECT COUNT(*) FROM audit_log a WHERE $where", $p), 40);
         $this->view('audit/index', [
-            'pageTitle' => 'سجل النشاط',
+            'pageTitle' => __('journal_d_activite'),
             'rows' => DB::all(
                 "SELECT a.*, u.full_name, u.username FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
                  WHERE $where ORDER BY a.id DESC LIMIT ? OFFSET ?",

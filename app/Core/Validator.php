@@ -11,17 +11,17 @@ namespace App\Core;
 final class Validator
 {
     private const LABELS = [
-        'full_name' => 'الاسم الكامل', 'school_code' => 'رمز المدرسة', 'username' => 'اسم المستخدم', 'password' => 'كلمة المرور',
-        'amount' => 'المبلغ', 'date' => 'التاريخ', 'category' => 'التصنيف', 'note' => 'الملاحظات',
-        'national_id' => 'الرقم الوطني', 'school_number' => 'الرقم المدرسي', 'class_id' => 'القسم',
-        'gender' => 'الجنس', 'birth_date' => 'تاريخ الميلاد', 'guardian_name' => 'اسم ولي الأمر',
-        'guardian_phone' => 'هاتف ولي الأمر', 'guardian2_name' => 'اسم ولي الأمر الثاني', 'guardian2_phone' => 'هاتف ولي الأمر الثاني',
-        'guardian_relation' => 'صلة ولي الأمر', 'guardian2_relation' => 'صلة ولي الأمر الثاني', 'primary_guardian' => 'ولي الأمر الأساسي',
-        'purge_after_days' => 'مدة الأرشفة قبل الحذف النهائي', 'phone' => 'الهاتف', 'role' => 'الوظيفة', 'name' => 'الاسم',
-        'salary_type' => 'نوع الراتب', 'salary_amount' => 'قيمة الراتب', 'employee_id' => 'الموظف',
-        'hire_date' => 'تاريخ التوظيف', 'status' => 'الحالة', 'role_id' => 'الدور', 'student_id' => 'التلميذ',
-        'paid_at' => 'تاريخ الدفع', 'monthly_fee' => 'الرسوم الشهرية', 'months' => 'الأشهر',
-        'school_year_id' => 'السنة الدراسية', 'max_score' => 'الدرجة القصوى', 'name_ar' => 'اسم المادة',
+        'full_name' => 'field.full_name', 'school_code' => 'field.school_code', 'username' => 'field.username', 'password' => 'field.password',
+        'amount' => 'field.amount', 'date' => 'field.date', 'category' => 'field.category', 'note' => 'field.note',
+        'national_id' => 'field.national_id', 'school_number' => 'field.school_number', 'class_id' => 'field.class_id',
+        'gender' => 'field.gender', 'birth_date' => 'field.birth_date', 'guardian_name' => 'field.guardian_name',
+        'guardian_phone' => 'field.guardian_phone', 'guardian2_name' => 'field.guardian2_name', 'guardian2_phone' => 'field.guardian2_phone',
+        'guardian_relation' => 'field.guardian_relation', 'guardian2_relation' => 'field.guardian2_relation', 'primary_guardian' => 'field.primary_guardian',
+        'purge_after_days' => 'field.purge_after_days', 'phone' => 'field.phone', 'role' => 'field.role', 'name' => 'field.name',
+        'salary_type' => 'field.salary_type', 'salary_amount' => 'field.salary_amount', 'employee_id' => 'field.employee_id',
+        'hire_date' => 'field.hire_date', 'status' => 'field.status', 'role_id' => 'field.role_id', 'student_id' => 'field.student_id',
+        'paid_at' => 'field.paid_at', 'monthly_fee' => 'field.monthly_fee', 'months' => 'field.months',
+        'school_year_id' => 'field.school_year_id', 'max_score' => 'field.max_score', 'name_ar' => 'field.name_ar',
     ];
 
     public static function make(array $input, array $rules): array
@@ -32,19 +32,19 @@ final class Validator
             $rules_ = explode('|', $ruleString);
             $raw = $input[$field] ?? null;
             $value = is_string($raw) ? trim($raw) : $raw;
-            $label = self::LABELS[$field] ?? $field;
+            $label = isset(self::LABELS[$field]) ? __(self::LABELS[$field]) : $field;
             $nullable = in_array('nullable', $rules_, true);
             $empty = $value === null || $value === '' || $value === [];
 
             if ($empty) {
                 if (in_array('required', $rules_, true)) {
-                    $errors[$field] = "حقل «{$label}» مطلوب.";
+                    $errors[$field] = __('val.required', ['f' => $label]);
                 }
                 $clean[$field] = $nullable ? null : ($value ?? null);
                 continue;
             }
             if (is_array($value) && !in_array('array', $rules_, true)) {
-                $errors[$field] = "قيمة «{$label}» غير صالحة.";
+                $errors[$field] = __('val.invalid_value', ['f' => $label]);
                 continue;
             }
 
@@ -57,7 +57,7 @@ final class Validator
                         break;
                     case 'int':
                         if (!preg_match('/^-?\d+$/', (string) $value)) {
-                            $err = "«{$label}» يجب أن يكون عدداً صحيحاً.";
+                            $err = __('val.int', ['f' => $label]);
                         } else {
                             $value = (int) $value;
                         }
@@ -65,66 +65,66 @@ final class Validator
                     case 'numeric':
                         $v = str_replace([',', ' '], ['.', ''], (string) $value);
                         if (!is_numeric($v)) {
-                            $err = "«{$label}» يجب أن يكون رقماً.";
+                            $err = __('val.numeric', ['f' => $label]);
                         } else {
                             $value = (float) $v;
                         }
                         break;
                     case 'min':
                         if (is_numeric($value) && !is_string($value) && $value < (float) $arg) {
-                            $err = "«{$label}» يجب ألا يقل عن {$arg}.";
+                            $err = __('val.min', ['f' => $label, 'n' => $arg]);
                         } elseif (is_string($value) && mb_strlen($value) < (int) $arg) {
-                            $err = "«{$label}» قصير جداً (الحد الأدنى {$arg}).";
+                            $err = __('val.min_len', ['f' => $label, 'n' => $arg]);
                         }
                         break;
                     case 'max':
                         if (is_numeric($value) && !is_string($value) && $value > (float) $arg) {
-                            $err = "«{$label}» يجب ألا يتجاوز {$arg}.";
+                            $err = __('val.max', ['f' => $label, 'n' => $arg]);
                         } elseif (is_string($value) && mb_strlen($value) > (int) $arg) {
-                            $err = "«{$label}» أطول من المسموح ({$arg} حرفاً).";
+                            $err = __('val.max_len', ['f' => $label, 'n' => $arg]);
                         }
                         break;
                     case 'date':
                         if (!self::isDate((string) $value)) {
-                            $err = "«{$label}» ليس تاريخاً صالحاً.";
+                            $err = __('val.date', ['f' => $label]);
                         }
                         break;
                     case 'in':
                         if (!in_array((string) $value, explode(',', (string) $arg), true)) {
-                            $err = "قيمة «{$label}» غير مسموحة.";
+                            $err = __('val.in', ['f' => $label]);
                         }
                         break;
                     case 'digits':
                         if (!preg_match('/^\d{' . (int) $arg . '}$/', (string) $value)) {
-                            $err = "«{$label}» يجب أن يتكون من {$arg} أرقام.";
+                            $err = __('val.digits', ['f' => $label, 'n' => $arg]);
                         }
                         break;
                     case 'digits_between':
                         [$a, $b] = array_map('intval', explode(',', (string) $arg));
                         if (!preg_match('/^\d{' . $a . ',' . $b . '}$/', (string) $value)) {
-                            $err = "«{$label}» يجب أن يتكون من {$a} إلى {$b} أرقام.";
+                            $err = __('val.digits_between', ['f' => $label, 'a' => $a, 'b' => $b]);
                         }
                         break;
                     case 'phone':
                         $value = preg_replace('/[\s\-]/', '', (string) $value);
                         if (!preg_match('/^(\+?222)?[234]\d{7}$/', $value)) {
-                            $err = "«{$label}» رقم هاتف غير صالح (8 أرقام).";
+                            $err = __('val.phone', ['f' => $label]);
                         }
                         break;
                     case 'username':
                         if (!preg_match('/^[A-Za-z0-9_.\-]{3,50}$/', (string) $value)) {
-                            $err = 'اسم المستخدم: من 3 إلى 50 حرفاً لاتينياً أو رقماً أو (_ . -).';
+                            $err = __('nom_d_utilisateur_3_a_50');
                         }
                         break;
                     case 'school_code':
                         $value = mb_strtolower(trim((string) $value));
                         if (!preg_match('/^[a-z0-9](?:[a-z0-9-]{1,18})[a-z0-9]$/', $value)) {
-                            $err = 'رمز المدرسة: من 3 إلى 20 حرفاً لاتينياً صغيراً أو رقماً أو (-).';
+                            $err = __('code_d_etablissement_3_a_20');
                         }
                         break;
                     case 'array':
                         if (!is_array($value)) {
-                            $err = "«{$label}» غير صالح.";
+                            $err = __('val.invalid', ['f' => $label]);
                         }
                         break;
                 }

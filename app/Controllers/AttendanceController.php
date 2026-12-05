@@ -16,10 +16,23 @@ use App\Models\Student;
 
 final class AttendanceController extends Controller
 {
-    public const PERIODS = ['اليوم كاملاً', 'الفترة الصباحية', 'الفترة المسائية'];
+    /** رموز الفترات المخزّنة (تُعرض مترجمة عبر period_name): الأساسي بالفترة، والإعدادي والثانوي بالحصة s1..s8 */
+    public const PERIODS = ['day', 'am', 'pm'];
     public const SESSIONS = 8;
-    public const STATUSES = ['absent' => 'غائب', 'excused' => 'غياب مبرر', 'late' => 'متأخر'];
-    public const STAFF_STATUSES = ['present' => 'حاضر', 'absent' => 'غائب', 'excused' => 'غياب مبرر', 'late' => 'متأخر'];
+    public const STATUSES = ['absent' => 'att.absent', 'excused' => 'att.excused', 'late' => 'att.late'];
+    public const STAFF_STATUSES = ['present' => 'att.present', 'absent' => 'att.absent', 'excused' => 'att.excused', 'late' => 'att.late'];
+
+    /** @return array<string,string> مترجمة بلغة الواجهة */
+    public static function statuses(): array
+    {
+        return array_map(static fn($k) => __($k), self::STATUSES);
+    }
+
+    /** @return array<string,string> مترجمة بلغة الواجهة */
+    public static function staffStatuses(): array
+    {
+        return array_map(static fn($k) => __($k), self::STAFF_STATUSES);
+    }
 
     /** الفترات المتاحة لقسم: الأساسي بالفترة، الإعدادي والثانوي بالحصة */
     public static function periodsFor(?array $class): array
@@ -27,9 +40,9 @@ final class AttendanceController extends Controller
         if ($class && !Curriculum::isPrimary($class['level_code'] ?? null)) {
             $out = [];
             for ($i = 1; $i <= self::SESSIONS; $i++) {
-                $out[] = 'الحصة ' . $i;
+                $out[] = 's' . $i;
             }
-            return array_merge(['اليوم كاملاً'], $out);
+            return array_merge(['day'], $out);
         }
         return self::PERIODS;
     }
@@ -74,9 +87,9 @@ final class AttendanceController extends Controller
                  LEFT JOIN subjects sub ON sub.id = a.subject_id LEFT JOIN users u ON u.id = a.recorded_by WHERE $w";
         $pg = new Paginator((int) DB::value("SELECT COUNT(*) $base", $p), 30);
         $this->view('attendance/index', [
-            'pageTitle' => 'سجل الغياب',
+            'pageTitle' => __('registre_des_absences'),
             'records'   => DB::all(
-                "SELECT a.*, e.student_id, s.full_name, s.school_number, " . Student::WA_COLS . ", c.name AS class_name, sub.name_ar AS subject_name, u.full_name AS recorded_by_name
+                "SELECT a.*, e.student_id, s.full_name, s.school_number, " . Student::WA_COLS . ", c.name AS class_name, " . subject_sql('sub') . " AS subject_name, u.full_name AS recorded_by_name
                  $base ORDER BY a.date DESC, c.name, s.full_name LIMIT ? OFFSET ?",
                 [...$p, $pg->perPage, $pg->offset()]
             ),
@@ -112,7 +125,7 @@ final class AttendanceController extends Controller
             }
         }
         $this->view('attendance/roll', [
-            'pageTitle' => 'تسجيل الغياب', 'classes' => $classes, 'class' => $class, 'students' => $students,
+            'pageTitle' => __('saisie_des_absences'), 'classes' => $classes, 'class' => $class, 'students' => $students,
             'existing' => $existing, 'date' => $date, 'period' => $period, 'periods' => $periods, 'inactive' => $inactive,
             'secondary' => $class && !Curriculum::isPrimary($class['level_code'] ?? null),
             'plan' => $class ? Curriculum::planForClass($class) : [], 'subjectId' => (int) $subjectId,
@@ -128,10 +141,10 @@ final class AttendanceController extends Controller
             'period' => 'required|in:' . implode(',', $periods),
         ]);
         if (!$class) {
-            $err['class_id'] = 'القسم غير موجود.';
+            $err['class_id'] = __('classe_introuvable');
         }
         if (!$err && $d['date'] > today()) {
-            $err['date'] = 'لا يمكن تسجيل غياب في تاريخ مستقبلي.';
+            $err['date'] = __('impossible_d_enregistrer_une_absence_a');
         }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
@@ -146,7 +159,7 @@ final class AttendanceController extends Controller
         $valid = $counts['total'];
         unset($counts['total']);
         Audit::log('update', 'attendance', (int) $class['id'], ['date' => $d['date'], 'period' => $d['period']] + $counts);
-        $this->flash('success', sprintf('تم الحفظ: %d غائب، %d غياب مبرر، %d متأخر من أصل %d.',
+        $this->flash('success', sprintf(__('enregistre_d_absent_s_d_absence'),
             $counts['absent'], $counts['excused'], $counts['late'], $valid));
         $this->redirect('/attendance/roll', ['class_id' => $class['id'], 'date' => $d['date'], 'period' => $d['period']]);
     }
@@ -191,7 +204,7 @@ final class AttendanceController extends Controller
         $r = DB::find('attendance_students', $id) ?? $this->notFound();
         DB::delete('attendance_students', $id);
         Audit::log('delete', 'attendance', $id, ['enrollment_id' => $r['enrollment_id'], 'date' => $r['date']]);
-        $this->flash('success', 'تم حذف السجل.');
+        $this->flash('success', __('enregistrement_supprime'));
         $this->back('/attendance');
     }
 
@@ -200,14 +213,14 @@ final class AttendanceController extends Controller
         $f = $this->filters();
         [$w, $p] = $this->where($f);
         $rows = DB::all(
-            "SELECT a.date, a.period, a.status, a.note, s.full_name, s.school_number, c.name AS class_name, sub.name_ar AS subject_name
+            "SELECT a.date, a.period, a.status, a.note, s.full_name, s.school_number, c.name AS class_name, " . subject_sql('sub') . " AS subject_name
              FROM attendance_students a JOIN enrollments e ON e.id = a.enrollment_id JOIN students s ON s.id = e.student_id JOIN classes c ON c.id = e.class_id
              LEFT JOIN subjects sub ON sub.id = a.subject_id WHERE $w ORDER BY a.date DESC",
             $p
         );
         Audit::log('export', 'attendance');
-        Csv::download('absences', ['التاريخ', 'الفترة/الحصة', 'المادة', 'الحالة', 'الرقم المدرسي', 'التلميذ', 'القسم', 'ملاحظة'], array_map(
-            static fn($r) => [$r['date'], $r['period'], $r['subject_name'], self::STATUSES[$r['status']] ?? $r['status'], $r['school_number'], $r['full_name'], $r['class_name'], $r['note']],
+        Csv::download('absences', [__('date'), __('periode_seance'), __('matiere'), __('statut'), __('matricule'), __('eleve'), __('classe'), __('remarque')], array_map(
+            static fn($r) => [$r['date'], period_name((string) $r['period']), $r['subject_name'], self::statuses()[$r['status']] ?? $r['status'], $r['school_number'], $r['full_name'], $r['class_name'], $r['note']],
             $rows
         ));
     }
@@ -241,7 +254,7 @@ final class AttendanceController extends Controller
                 $counts[(int) $r['student_id']][$r['status']] = ['days' => (int) $r['days'], 'n' => (int) $r['n']];
             }
         }
-        $data = ['pageTitle' => 'تقرير الغياب الشهري', 'classes' => $classes, 'class' => $class, 'month' => $month,
+        $data = ['pageTitle' => __('rapport_mensuel_des_absences'), 'classes' => $classes, 'class' => $class, 'month' => $month,
             'students' => $class ? Student::byClass($classId) : [], 'counts' => $counts];
         $this->view($this->query('print') === '1' ? 'attendance/report_print' : 'attendance/report', $data, $this->query('print') === '1' ? 'print' : 'app');
     }
@@ -252,7 +265,7 @@ final class AttendanceController extends Controller
         [$month, $from, $to] = $this->month();
         $student = Student::find($id) ?? $this->notFound();
         $rows = DB::all(
-            'SELECT a.*, sub.name_ar AS subject_name FROM attendance_students a LEFT JOIN subjects sub ON sub.id = a.subject_id
+            'SELECT a.*, ' . subject_sql('sub') . ' AS subject_name FROM attendance_students a LEFT JOIN subjects sub ON sub.id = a.subject_id
              JOIN enrollments e ON e.id = a.enrollment_id
              WHERE e.student_id = ? AND a.school_id = ? AND a.date BETWEEN ? AND ? ORDER BY a.date, a.period',
             [$id, sid(), $from, $to]
@@ -261,9 +274,9 @@ final class AttendanceController extends Controller
         $dates = array_values(array_unique(array_map(static fn($r) => $r['date'], array_filter($rows, static fn($r) => $r['status'] !== 'excused'))));
         $wa = $dates ? wa_link($g['phone'], fill_template((string) \App\Core\Settings::get('wa_absence'), [
             'guardian' => $g['name'], 'student' => $student['full_name'], 'class' => $student['class_name'],
-            'date' => implode('، ', $dates), 'school' => \App\Core\Settings::get('school_name', ''),
+            'date' => implode(__('p23'), $dates), 'school' => school_name(),
         ])) : null;
-        $this->view('attendance/notice', ['pageTitle' => 'إشعار غياب', 'student' => $student, 'rows' => $rows, 'month' => $month,
+        $this->view('attendance/notice', ['pageTitle' => __('avis_d_absence'), 'student' => $student, 'rows' => $rows, 'month' => $month,
             'waLink' => $wa, 'backUrl' => url('/students/' . $id)], 'print');
     }
 
@@ -287,7 +300,7 @@ final class AttendanceController extends Controller
         ) as $r) {
             $summary[(int) $r['employee_id']][$r['status']] = (int) $r['n'];
         }
-        $data = ['pageTitle' => 'غياب الموظفين', 'date' => $date, 'month' => $month, 'employees' => $employees,
+        $data = ['pageTitle' => __('absences_du_personnel'), 'date' => $date, 'month' => $month, 'employees' => $employees,
             'existing' => $existing, 'summary' => $summary];
         $this->view($this->query('print') === '1' ? 'attendance/staff_print' : 'attendance/staff', $data, $this->query('print') === '1' ? 'print' : 'app');
     }
@@ -296,7 +309,7 @@ final class AttendanceController extends Controller
     {
         [$d, $err] = Validator::make($_POST, ['date' => 'required|date']);
         if (!$err && $d['date'] > today()) {
-            $err['date'] = 'لا يمكن التسجيل في تاريخ مستقبلي.';
+            $err['date'] = __('impossible_d_enregistrer_a_une_date');
         }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
@@ -322,7 +335,7 @@ final class AttendanceController extends Controller
             }
         });
         Audit::log('update', 'attendance', null, ['staff_date' => $d['date'], 'not_present' => $n]);
-        $this->flash('success', 'تم حفظ حضور الموظفين ليوم ' . $d['date'] . ' (' . $n . ' غير حاضر).');
+        $this->flash('success', __('presence_du_personnel_enregistree_pour_l') . $d['date'] . ' (' . $n . __('non_present_s'));
         $this->redirect('/attendance/staff', ['date' => $d['date']]);
     }
 }

@@ -50,7 +50,7 @@ final class PaymentController extends Controller
             $totals[$m['period']] = ['sum' => $sum, 'count' => $count];
         }
         $this->view('payments/index', [
-            'pageTitle' => 'الرسوم الشهرية', 'classes' => $classes, 'class' => $class, 'months' => $months,
+            'pageTitle' => __('frais_mensuels'), 'classes' => $classes, 'class' => $class, 'months' => $months,
             'students' => $students, 'matrix' => $matrix, 'totals' => $totals,
             'currentPeriod' => SchoolYear::currentPeriod(), 'lateDay' => (int) Settings::get('late_day', 5),
         ]);
@@ -65,8 +65,8 @@ final class PaymentController extends Controller
             'to'   => $this->queryDate('to') ?? today(),
             'class_id' => $this->queryInt('class_id'),
             'q'    => mb_substr((string) $this->query('q', ''), 0, 80),
-            'fee_type' => array_key_exists($type, Fee::TYPES) ? $type : '',
-            'method' => array_key_exists($method, Fee::METHODS) ? $method : '',
+            'fee_type' => array_key_exists($type, Fee::types()) ? $type : '',
+            'method' => array_key_exists($method, Fee::methods()) ? $method : '',
         ];
     }
 
@@ -101,7 +101,7 @@ final class PaymentController extends Controller
 
         if ($this->query('export') === '1') {
             Audit::log('export', 'payment');
-            Csv::download('payments', ['رقم الوصل', 'تاريخ الدفع', 'البيان', 'الرقم المدرسي', 'التلميذ', 'القسم', 'المبلغ', 'طريقة الدفع', 'المرجع', 'ملاحظة', 'سجّلها'],
+            Csv::download('payments', [__('n_de_recu'), __('date_de_paiement'), __('libelle'), __('matricule'), __('eleve'), __('classe'), __('montant'), __('mode_de_paiement'), __('reference'), __('remarque'), __('saisi_par')],
                 array_map(static fn($r) => [$r['id'], $r['paid_at'], Fee::lineLabel($r), $r['school_number'], $r['full_name'], $r['class_name'],
                     $r['amount'], Fee::methodLabel($r['method']), $r['reference'], $r['note'], $r['created_by_name']], DB::all($select, $p)));
         }
@@ -109,7 +109,7 @@ final class PaymentController extends Controller
         $byMethod = DB::all("SELECT COALESCE(p.method, 'cash') AS method, SUM(p.amount) AS total $base GROUP BY COALESCE(p.method, 'cash') ORDER BY total DESC", $p);
         $pg = new Paginator((int) DB::value("SELECT COUNT(*) $base", $p), 30);
         $this->view('payments/journal', [
-            'pageTitle' => 'سجل الدفعات', 'f' => $f, 'pg' => $pg, 'total' => $total, 'classes' => ClassRoom::forYear(),
+            'pageTitle' => __('historique_des_paiements'), 'f' => $f, 'pg' => $pg, 'total' => $total, 'classes' => ClassRoom::forYear(),
             'byMethod' => $byMethod,
             'rows' => DB::all($select . ' LIMIT ? OFFSET ?', [...$p, $pg->perPage, $pg->offset()]),
         ]);
@@ -128,13 +128,13 @@ final class PaymentController extends Controller
         $period = in_array($this->query('period'), $periods, true) ? (string) $this->query('period') : SchoolYear::currentPeriod();
         $classId = $this->queryInt('class_id');
         $yearId = SchoolYear::currentId();
-        $school = (string) Settings::get('school_name', '');
+        $school = (string) school_name();
         $tpl = (string) Settings::get('wa_reminder');
 
         if ($mode === 'all') {
             $upTo = array_values(array_filter($periods, static fn($x) => $x <= $period));
             $rows = Payment::arrears($upTo, $classId ?: null, $yearId);
-            $label = 'حتى ' . period_label($period);
+            $label = __('jusqu_au') . period_label($period);
         } else {
             $rows = Payment::unpaidFor($period, $classId ?: null, $yearId);
             foreach ($rows as &$r) {
@@ -144,7 +144,7 @@ final class PaymentController extends Controller
             $label = period_label($period);
         }
         foreach ($rows as &$r) {
-            $r['months_label'] = implode('، ', array_map(static fn($x) => period_label($x, false), $r['months']));
+            $r['months_label'] = implode(__('p23'), array_map(static fn($x) => period_label($x, false), $r['months']));
             $r['wa'] = wa_link($r['wa_phone'], fill_template($tpl, [
                 'guardian' => $r['wa_name'] ?: '', 'student' => $r['full_name'], 'class' => $r['class_name'],
                 'months' => $r['months_label'], 'amount' => $r['remaining'] !== null ? money($r['remaining']) : '—', 'school' => $school,
@@ -154,13 +154,13 @@ final class PaymentController extends Controller
         $totalRemaining = array_sum(array_map(static fn($r) => (float) ($r['remaining'] ?? 0), $rows));
 
         if ($this->query('export') === '1') {
-            Csv::download('unpaid', ['الرقم المدرسي', 'التلميذ', 'القسم', 'ولي الأمر', 'هاتف ولي الأمر', 'الأشهر', 'المتبقي'],
+            Csv::download('unpaid', [__('matricule'), __('eleve'), __('classe'), __('parent_tuteur'), __('telephone_du_parent'), __('mois'), __('reste_a_payer')],
                 array_map(static fn($r) => [$r['school_number'], $r['full_name'], $r['class_name'], $r['wa_name'], $r['wa_phone'],
                     $r['months_label'], $r['remaining']], $rows));
         }
         $view = $this->query('print') === '1' ? 'payments/unpaid_print' : 'payments/unpaid';
         $this->view($view, [
-            'pageTitle' => 'المتأخرون عن الدفع', 'months' => $months, 'period' => $period, 'label' => $label, 'mode' => $mode,
+            'pageTitle' => __('retards_de_paiement'), 'months' => $months, 'period' => $period, 'label' => $label, 'mode' => $mode,
             'classId' => $classId, 'classes' => ClassRoom::forYear(), 'rows' => $rows, 'totalRemaining' => $totalRemaining,
         ], $view === 'payments/unpaid' ? 'app' : 'print');
     }
@@ -170,11 +170,11 @@ final class PaymentController extends Controller
         $studentId = $this->queryInt('student_id');
         $student = $studentId ? $this->enrolled($studentId) : null;
         $this->view('payments/create', [
-            'pageTitle' => 'تسجيل دفعة', 'student' => $student, 'months' => SchoolYear::months(),
+            'pageTitle' => __('enregistrer_un_paiement'), 'student' => $student, 'months' => SchoolYear::months(),
             'state' => $student ? $this->monthState($student) : [],
             'preselect' => (string) $this->query('period', ''), 'classes' => ClassRoom::forYear(),
             'fee' => $student ? Fee::due($student) : ((float) Settings::get('monthly_fee', 0) ?: null),
-            'feeType' => array_key_exists((string) $this->query('fee_type'), Fee::TYPES) ? (string) $this->query('fee_type') : 'monthly',
+            'feeType' => array_key_exists((string) $this->query('fee_type'), Fee::types()) ? (string) $this->query('fee_type') : 'monthly',
         ]);
     }
 
@@ -205,11 +205,11 @@ final class PaymentController extends Controller
         $monthly = $type === 'monthly';
         [$d, $err] = Validator::make($_POST, [
             'student_id'  => 'required|int|min:1',
-            'fee_type'    => 'nullable|in:' . implode(',', array_keys(Fee::TYPES)),
+            'fee_type'    => 'nullable|in:' . implode(',', array_keys(Fee::types())),
             'monthly_fee' => ($monthly ? 'required' : 'nullable') . '|numeric|min:1|max:10000000',
             'amount'      => ($monthly ? 'nullable' : 'required') . '|numeric|min:1|max:10000000',
             'paid_at'     => 'required|date',
-            'method'      => 'nullable|in:' . implode(',', array_keys(Fee::METHODS)),
+            'method'      => 'nullable|in:' . implode(',', array_keys(Fee::methods())),
             'reference'   => 'nullable|string|max:60',
             'note'        => 'nullable|string|max:255',
             'months'      => ($monthly ? 'required' : 'nullable') . '|array',
@@ -217,17 +217,17 @@ final class PaymentController extends Controller
         $back = ['student_id' => (int) ($_POST['student_id'] ?? 0) ?: null, 'fee_type' => $monthly ? null : $type];
         $student = !$err ? $this->enrolled((int) $d['student_id']) : null;
         if (!$err && !$student) {
-            $err['student_id'] = 'التلميذ غير موجود أو غير مسجل في السنة الحالية.';
+            $err['student_id'] = __('eleve_introuvable_ou_non_inscrit_cette');
         }
         if (!$err && $d['paid_at'] > today()) {
-            $err['paid_at'] = 'تاريخ الدفع لا يمكن أن يكون في المستقبل.';
+            $err['paid_at'] = __('la_date_de_paiement_ne_peut');
         }
         $months = [];
         if (!$err && $monthly) {
             $valid = array_column(SchoolYear::months(), 'period');
             $months = array_values(array_unique(array_filter((array) ($d['months'] ?? []), static fn($m) => is_string($m) && in_array($m, $valid, true))));
             if (!$months) {
-                $err['months'] = 'اختر شهراً واحداً على الأقل من أشهر السنة الدراسية.';
+                $err['months'] = __('choisissez_au_moins_un_mois_de');
             }
         }
         if ($err) {
@@ -240,7 +240,7 @@ final class PaymentController extends Controller
         if (!$monthly) {
             $id = DB::insert('payments', $common + ['fee_type' => $type, 'amount' => $d['amount'], 'period' => substr((string) $d['paid_at'], 0, 7) . '-01']);
             Audit::log('create', 'payment', $id, ['student' => $student['full_name'], 'type' => $type, 'amount' => $d['amount']]);
-            $this->flash('success', 'تم تسجيل ' . Fee::typeLabel($type) . ' لـ ' . $student['full_name'] . ' بمبلغ ' . money($d['amount']) . '.');
+            $this->flash('success', __('enregistre') . Fee::typeLabel($type) . __('pour') . $student['full_name'] . __('d_un_montant_de') . money($d['amount']) . '.');
             $this->redirect('/payments/receipt', ['ids' => $id, 'auto' => 1]);
         }
 
@@ -253,9 +253,9 @@ final class PaymentController extends Controller
             foreach ($months as $period) {
                 $st = $state[$period];
                 if ($st['status'] === 'paid' || $st['status'] === 'exempt') {
-                    $problems[] = period_label($period, false) . ': ' . ($st['status'] === 'exempt' ? 'التلميذ معفى' : 'مدفوع مسبقاً');
+                    $problems[] = period_label($period, false) . ': ' . ($st['status'] === 'exempt' ? __('eleve_exonere') : __('deja_paye'));
                 } elseif ($st['remaining'] !== null && $amount > $st['remaining'] + 0.001) {
-                    $problems[] = period_label($period, false) . ': المبلغ يتجاوز المتبقي (' . money($st['remaining']) . ')';
+                    $problems[] = period_label($period, false) . __('le_montant_depasse_le_reste_du') . money($st['remaining']) . ')';
                 }
             }
             if ($problems) {
@@ -268,19 +268,19 @@ final class PaymentController extends Controller
             return ['ids' => $ids];
         });
         if (isset($result['error'])) {
-            $this->flash('danger', "تعذّر التسجيل:\n" . implode("\n", $result['error']));
+            $this->flash('danger', __('enregistrement_impossible') . implode("\n", $result['error']));
             $this->redirect('/payments/create', $back);
         }
         $ids = $result['ids'];
         Audit::log('create', 'payment', $ids[0], ['student' => $student['full_name'], 'months' => count($ids), 'amount' => $amount * count($ids)]);
-        $this->flash('success', 'تم تسجيل ' . count($ids) . ' شهر لـ ' . $student['full_name'] . ' بمجموع ' . money($amount * count($ids)) . '.');
+        $this->flash('success', __('enregistre') . count($ids) . __('mois_pour') . $student['full_name'] . __('pour_un_total_de') . money($amount * count($ids)) . '.');
         $this->redirect('/payments/receipt', ['ids' => implode(',', $ids), 'auto' => 1]);
     }
 
     public function edit(int $id): void
     {
-        $p = Payment::find($id) ?? $this->notFound('الدفعة غير موجودة.');
-        $this->view('payments/edit', ['pageTitle' => 'تعديل دفعة', 'p' => $p]);
+        $p = Payment::find($id) ?? $this->notFound(__('paiement_introuvable'));
+        $this->view('payments/edit', ['pageTitle' => __('modifier_un_paiement'), 'p' => $p]);
     }
 
     public function update(int $id): void
@@ -289,19 +289,19 @@ final class PaymentController extends Controller
         [$d, $err] = Validator::make($_POST, [
             'amount'    => 'required|numeric|min:1|max:10000000',
             'paid_at'   => 'required|date',
-            'method'    => 'nullable|in:' . implode(',', array_keys(Fee::METHODS)),
+            'method'    => 'nullable|in:' . implode(',', array_keys(Fee::methods())),
             'reference' => 'nullable|string|max:60',
             'note'      => 'nullable|string|max:255',
         ]);
         if (!$err && $d['paid_at'] > today()) {
-            $err['paid_at'] = 'تاريخ الدفع لا يمكن أن يكون في المستقبل.';
+            $err['paid_at'] = __('la_date_de_paiement_ne_peut');
         }
         if (!$err && $p['fee_type'] === 'monthly') {
             $due = Fee::due($p);
             $others = (float) DB::value("SELECT COALESCE(SUM(amount),0) FROM payments WHERE enrollment_id = ? AND period = ? AND fee_type = 'monthly' AND id <> ? AND school_id = ?",
                 [(int) $p['enrollment_id'], $p['period'], $id, sid()]);
             if ($due !== null && $due > 0 && $d['amount'] + $others > $due + 0.001) {
-                $err['amount'] = 'المبلغ يتجاوز رسوم الشهر (' . money($due) . (($others > 0) ? '، دُفع منها ' . money($others) . ' في دفعات أخرى' : '') . ').';
+                $err['amount'] = __('le_montant_depasse_les_frais_du') . money($due) . (($others > 0) ? __('dont_deja_paye') . money($others) . __('dans_d_autres_paiements') : '') . ').';
             }
         }
         if ($err) {
@@ -311,7 +311,7 @@ final class PaymentController extends Controller
         $d['method'] = $d['method'] ?: 'cash';
         DB::update('payments', $d, $id);
         Audit::log('update', 'payment', $id, ['from' => $p['amount'], 'to' => $d['amount']]);
-        $this->flash('success', 'تم تعديل الدفعة.');
+        $this->flash('success', __('paiement_modifie'));
         $this->redirect('/payments', ['class_id' => $p['class_id']]);
     }
 
@@ -320,7 +320,7 @@ final class PaymentController extends Controller
         $p = Payment::find($id) ?? $this->notFound();
         DB::delete('payments', $id);
         Audit::log('delete', 'payment', $id, ['student' => $p['full_name'], 'period' => $p['period'], 'type' => $p['fee_type'], 'amount' => $p['amount']]);
-        $this->flash('success', 'تم حذف الدفعة.');
+        $this->flash('success', __('paiement_supprime'));
         $this->redirect('/payments', ['class_id' => $p['class_id']]);
     }
 
@@ -329,7 +329,7 @@ final class PaymentController extends Controller
         $ids = explode(',', (string) $this->query('ids', ''));
         $payments = Payment::byIds($ids);
         if (!$payments || count(array_unique(array_column($payments, 'student_id'))) !== 1) {
-            $this->notFound('الوصل غير موجود.');
+            $this->notFound(__('recu_introuvable'));
         }
         $first = $payments[0];
         $due = Fee::due($first);
@@ -341,20 +341,20 @@ final class PaymentController extends Controller
             if ($p['fee_type'] === 'monthly' && $due !== null && $due > 0) {
                 $rem = Fee::remaining($due, (float) ($paidMap[substr((string) $p['period'], 0, 10)]['amount'] ?? 0));
                 if ($rem > 0) {
-                    $note = trim('دفع جزئي، المتبقي ' . money($rem) . ' ' . $note);
+                    $note = trim(__('paiement_partiel_reste') . money($rem) . ' ' . $note);
                 }
             }
             $lines[] = ['label' => Fee::lineLabel($p), 'amount' => (float) $p['amount'], 'date' => $p['paid_at'], 'note' => $note];
         }
         $total = array_sum(array_column($lines, 'amount'));
         $number = 'R-' . str_pad((string) $first['id'], 6, '0', STR_PAD_LEFT);
-        $party = ['الاسم الكامل' => $first['full_name'], 'الرقم المدرسي' => $first['school_number'], 'القسم' => $first['class_name'],
-            'طريقة الدفع' => Fee::methodLabel($first['method']) . ($first['reference'] ? ' — مرجع ' . $first['reference'] : '')];
-        $text = 'السلام عليكم ' . ($first['wa_name'] ?: '') . "،\nنؤكد استلام " . money($total) . ' من رسوم التلميذ(ة) ' . $first['full_name']
+        $party = [__('nom_complet') => $first['full_name'], __('matricule') => $first['school_number'], __('classe') => $first['class_name'],
+            __('mode_de_paiement') => Fee::methodLabel($first['method']) . ($first['reference'] ? __('ref') . $first['reference'] : '')];
+        $text = __('bonjour') . ($first['wa_name'] ?: '') . __('nous_confirmons_la_reception_de') . money($total) . __('pour_les_frais_de_l_eleve') . $first['full_name']
             . ' (' . $first['class_name'] . "):\n" . implode("\n", array_map(static fn($l) => '• ' . $l['label'] . ': ' . money($l['amount'], false), $lines))
-            . "\nرقم الوصل " . $number . ' — ' . Settings::get('school_name', '');
+            . __('recu_n') . $number . ' — ' . school_name();
         $this->view('receipts/receipt', [
-            'pageTitle' => 'وصل دفع الرسوم', 'type' => 'fees', 'auto' => $this->query('auto') === '1',
+            'pageTitle' => __('recu_de_paiement_des_frais'), 'type' => 'fees', 'auto' => $this->query('auto') === '1',
             'number' => $number, 'party' => $party, 'lines' => $lines,
             'by' => $first['created_by_name'] ?? '',
             'backUrl' => url('/payments', ['class_id' => $first['class_id'] ?? null]),
@@ -365,9 +365,9 @@ final class PaymentController extends Controller
     /** كشف حساب التلميذ: المستحق والمدفوع والمتبقي لكل شهر + الرسوم الأخرى */
     public function statement(int $id): void
     {
-        $s = Student::find($id) ?? $this->notFound('التلميذ غير موجود.');
+        $s = Student::find($id) ?? $this->notFound(__('eleve_introuvable'));
         $year = $s['school_year_id'] ? SchoolYear::find((int) $s['school_year_id']) : null;
-        $year ?? $this->notFound('التلميذ غير مسجل في أي سنة.');
+        $year ?? $this->notFound(__('l_eleve_n_est_inscrit_dans'));
         [$from, $to] = SchoolYear::range($year);
         $due = Fee::due($s);
         $paid = Payment::paidMap((int) $s['enrollment_id'], $from, $to);
@@ -390,13 +390,13 @@ final class PaymentController extends Controller
         $others = Payment::otherFees((int) $s['enrollment_id']);
         $g = primary_guardian($s);
         $this->view('payments/statement', [
-            'pageTitle' => 'كشف حساب ' . $s['full_name'], 's' => $s, 'due' => $due, 'rows' => $rows, 'tot' => $tot, 'others' => $others,
+            'pageTitle' => __('releve_de_compte') . $s['full_name'], 's' => $s, 'due' => $due, 'rows' => $rows, 'tot' => $tot, 'others' => $others,
             'yearName' => $year['name'] ?? '', 'backUrl' => url('/students/' . $id),
             'waLink' => $tot['overdue'] > 0 ? wa_link($g['phone'], fill_template((string) Settings::get('wa_reminder'), [
                 'guardian' => $g['name'], 'student' => $s['full_name'], 'class' => $s['class_name'],
-                'months' => implode('، ', array_map(static fn($r) => period_label($r['period'], false),
+                'months' => implode(__('p23'), array_map(static fn($r) => period_label($r['period'], false),
                     array_filter($rows, static fn($r) => $r['period'] <= $current && in_array($r['status'], ['unpaid', 'partial'], true)))),
-                'amount' => money($tot['overdue']), 'school' => Settings::get('school_name', ''),
+                'amount' => money($tot['overdue']), 'school' => school_name(),
             ])) : null,
         ], 'print');
     }
@@ -406,7 +406,7 @@ final class PaymentController extends Controller
     {
         $s = $this->enrolled($id);
         if (!$s) {
-            $this->json(['ok' => false, 'message' => 'غير موجود أو غير مسجل في السنة الحالية'], 404);
+            $this->json(['ok' => false, 'message' => __('introuvable_ou_non_inscrit_cette_annee')], 404);
         }
         $this->json(['ok' => true, 'student' => ['id' => (int) $s['id'], 'name' => $s['full_name'], 'class' => $s['class_name']],
             'due' => Fee::due($s), 'months' => $this->monthState($s)]);

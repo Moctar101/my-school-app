@@ -29,7 +29,7 @@ final class ClassController extends Controller
             return [null, null, true];
         }
         if (!is_numeric($raw) || (float) $raw < 0 || (float) $raw > 10000000) {
-            return [null, 'رسوم القسم غير صالحة.', true];
+            return [null, __('frais_de_la_classe_invalides'), true];
         }
         return [(float) $raw, null, true];
     }
@@ -39,7 +39,7 @@ final class ClassController extends Controller
         $years = SchoolYear::all();
         $yearId = $this->queryInt('year_id', SchoolYear::currentId());
         $this->view('classes/index', [
-            'pageTitle' => 'الأقسام والسنوات',
+            'pageTitle' => __('classes_et_annees'),
             'years'     => $years,
             'yearId'    => $yearId,
             'classes'   => ClassRoom::forYear($yearId),
@@ -54,10 +54,10 @@ final class ClassController extends Controller
         [$d, $err] = Validator::make($_POST, ['name' => 'required|string|max:50', 'school_year_id' => 'required|int|min:1',
             'level_code' => 'required|in:' . implode(',', array_keys(Curriculum::LEVELS)), 'series' => 'nullable|in:' . implode(',', array_keys(Curriculum::SERIES))]);
         if (!$err && !SchoolYear::find((int) $d['school_year_id'])) {
-            $err['school_year_id'] = 'السنة الدراسية غير موجودة.';
+            $err['school_year_id'] = __('annee_scolaire_introuvable');
         }
         if (!$err && ClassRoom::existsInYear($d['name'], (int) $d['school_year_id'])) {
-            $err['name'] = 'يوجد قسم بهذا الاسم في نفس السنة.';
+            $err['name'] = __('une_classe_porte_deja_ce_nom');
         }
         [$fee, $feeErr] = $this->feeInput();
         if ($feeErr) {
@@ -72,7 +72,7 @@ final class ClassController extends Controller
         // تجهيز مواد المستوى تلقائياً إن لم تكن موجودة
         Curriculum::applyTemplate(sid(), $d['level_code'], $series);
         Audit::log('create', 'class', $id, ['name' => $d['name']]);
-        $this->flash('success', 'تمت إضافة القسم «' . $d['name'] . '».');
+        $this->flash('success', __('classe_ajoutee') . $d['name'] . '».');
         $this->redirect('/classes', ['year_id' => $d['school_year_id']]);
     }
 
@@ -82,7 +82,7 @@ final class ClassController extends Controller
         [$d, $err] = Validator::make($_POST, ['name' => 'required|string|max:50',
             'level_code' => 'required|in:' . implode(',', array_keys(Curriculum::LEVELS)), 'series' => 'nullable|in:' . implode(',', array_keys(Curriculum::SERIES))]);
         if (!$err && ClassRoom::existsInYear($d['name'], (int) $c['school_year_id'], $id)) {
-            $err['name'] = 'يوجد قسم بهذا الاسم في نفس السنة.';
+            $err['name'] = __('une_classe_porte_deja_ce_nom');
         }
         [$fee, $feeErr, $feeSent] = $this->feeInput();
         if ($feeErr) {
@@ -100,7 +100,7 @@ final class ClassController extends Controller
         DB::update('classes', $row, $id);
         Curriculum::applyTemplate(sid(), $d['level_code'], $series);
         Audit::log('update', 'class', $id, ['name' => $d['name']]);
-        $this->flash('success', 'تم حفظ القسم.');
+        $this->flash('success', __('classe_enregistree'));
         $this->redirect('/classes', ['year_id' => $c['school_year_id']]);
     }
 
@@ -109,12 +109,12 @@ final class ClassController extends Controller
         $c = ClassRoom::find($id) ?? $this->notFound();
         $n = (int) DB::value('SELECT COUNT(*) FROM enrollments WHERE class_id = ? AND school_id = ?', [$id, sid()]);
         if ($n > 0) {
-            $this->flash('warning', "لا يمكن حذف قسم فيه {$n} تسجيل. انقل التلاميذ أولاً.");
+            $this->flash('warning', __('msg.class_has_enrollments', ['n' => $n]));
             $this->back('/classes');
         }
         DB::delete('classes', $id);
         Audit::log('delete', 'class', $id, ['name' => $c['name']]);
-        $this->flash('success', 'تم حذف القسم.');
+        $this->flash('success', __('classe_supprimee'));
         $this->redirect('/classes', ['year_id' => $c['school_year_id']]);
     }
 
@@ -129,7 +129,7 @@ final class ClassController extends Controller
         $from = ClassRoom::find($id) ?? $this->notFound();
         $to = ClassRoom::find((int) ($_POST['target_class_id'] ?? 0));
         if (!$to || (int) $to['id'] === $id) {
-            $this->flash('danger', 'اختر قسماً مختلفاً للنقل إليه.');
+            $this->flash('danger', __('choisissez_une_autre_classe_de_destinati'));
             $this->back('/classes');
         }
         $sameYear = (int) $to['school_year_id'] === (int) $from['school_year_id'];
@@ -146,7 +146,7 @@ final class ClassController extends Controller
                 }
             }
         }
-        $want = $who === 'passed' ? 'ينتقل' : ($who === 'failed' ? 'يعيد' : null);
+        $want = $who === 'passed' ? 'pass' : ($who === 'failed' ? 'repeat' : null);
         $selected = [];
         foreach (Student::byClass($id) as $st) {
             $r = $annual[(int) $st['enrollment_id']] ?? null;
@@ -155,7 +155,7 @@ final class ClassController extends Controller
             }
         }
         if (!$selected && $want !== null && $pending > 0) {
-            $this->flash('warning', "لم يُنقل أحد: نتائج الفصول الثلاثة لم تكتمل لـ {$pending} تلميذ في «{$from['name']}». أكمل إدخال الدرجات أولاً.");
+            $this->flash('warning', __('msg.move_pending', ['n' => $pending, 'class' => $from['name']]));
             $this->back('/classes');
         }
 
@@ -172,7 +172,7 @@ final class ClassController extends Controller
                 // حفظ قرار نهاية السنة في تسجيل السنة الماضية
                 $r = $annual[$enrId] ?? null;
                 if ($r && $r['decision'] !== null) {
-                    DB::update('enrollments', ['decision' => array_search($r['decision'], Result::DECISIONS, true) ?: null,
+                    DB::update('enrollments', ['decision' => $r['decision'],
                         'annual_avg' => $r['avg']], $enrId);
                 }
                 if (Student::enrollment((int) $st['id'], (int) $to['school_year_id'])) {
@@ -186,12 +186,12 @@ final class ClassController extends Controller
             }
         });
         Audit::log('update', 'class', $id, ['moved_to' => $to['id'], 'count' => $n, 'who' => $who, 'same_year' => $sameYear]);
-        $msg = ($sameYear ? "تم نقل {$n} تلميذ" : "تم ترحيل {$n} تلميذ") . " من «{$from['name']}» إلى «{$to['name']} — {$to['year_name']}».";
+        $msg = __($sameYear ? 'msg.moved' : 'msg.promoted', ['n' => $n, 'from' => $from['name'], 'to' => $to['name'] . ' — ' . $to['year_name']]);
         if ($already) {
-            $msg .= " {$already} مسجلون مسبقاً في تلك السنة.";
+            $msg .= ' ' . __('msg.moved_already', ['n' => $already]);
         }
         if ($pending && $want !== null) {
-            $msg .= " وبقي {$pending} تلميذ لم تكتمل نتائجهم.";
+            $msg .= ' ' . __('msg.moved_pending', ['n' => $pending]);
         }
         $this->flash('success', $msg);
         $this->back('/classes');
@@ -227,7 +227,7 @@ final class ClassController extends Controller
             Settings::set('current_year_id', (string) $id);
         }
         Audit::log('create', 'year', $id, ['name' => $d['name']]);
-        $this->flash('success', 'تمت إضافة السنة الدراسية «' . $d['name'] . '».');
+        $this->flash('success', __('annee_scolaire_ajoutee') . $d['name'] . '».');
         $this->redirect('/classes', ['year_id' => $id]);
     }
 
@@ -241,7 +241,7 @@ final class ClassController extends Controller
         }
         DB::update('school_years', ['name' => $d['name'], 'start_year' => $d['start_year']], $id);
         Audit::log('update', 'year', $id, ['name' => $d['name']]);
-        $this->flash('success', 'تم حفظ السنة الدراسية.');
+        $this->flash('success', __('annee_scolaire_enregistree'));
         $this->redirect('/classes', ['year_id' => $id]);
     }
 
@@ -250,7 +250,7 @@ final class ClassController extends Controller
         $y = SchoolYear::find($id) ?? $this->notFound();
         Settings::set('current_year_id', (string) $id);
         Audit::log('settings', 'year', $id, ['current' => $y['name']]);
-        $this->flash('success', 'أصبحت «' . $y['name'] . '» السنة الدراسية الحالية.');
+        $this->flash('success', __('p60') . $y['name'] . __('est_maintenant_l_annee_scolaire_en'));
         $this->redirect('/classes', ['year_id' => $id]);
     }
 
@@ -258,16 +258,16 @@ final class ClassController extends Controller
     {
         $y = SchoolYear::find($id) ?? $this->notFound();
         if ((int) DB::value('SELECT COUNT(*) FROM classes WHERE school_year_id = ? AND school_id = ?', [$id, sid()]) > 0) {
-            $this->flash('warning', 'لا يمكن حذف سنة تحتوي أقساماً.');
+            $this->flash('warning', __('impossible_de_supprimer_une_annee_qui'));
             $this->back('/classes');
         }
         if ($id === SchoolYear::currentId()) {
-            $this->flash('warning', 'لا يمكن حذف السنة الحالية.');
+            $this->flash('warning', __('impossible_de_supprimer_l_annee_en'));
             $this->back('/classes');
         }
         DB::delete('school_years', $id);
         Audit::log('delete', 'year', $id, ['name' => $y['name']]);
-        $this->flash('success', 'تم حذف السنة.');
+        $this->flash('success', __('annee_supprimee'));
         $this->redirect('/classes');
     }
 }

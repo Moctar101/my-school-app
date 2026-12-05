@@ -35,9 +35,12 @@ $configFile = BASE_PATH . '/app/config/config.php';
 if (!is_file($configFile)) {
     http_response_code(503);
     header('Content-Type: text/html; charset=utf-8');
-    echo '<!doctype html><meta charset="utf-8"><body dir="rtl" style="font-family:sans-serif;padding:2rem">'
-       . '<h1>التطبيق غير مُعد بعد</h1><p>انسخ الملف <code>app/config/config.sample.php</code> إلى '
-       . '<code>app/config/config.php</code> وعدّل بيانات قاعدة البيانات.</p></body>';
+    // قبل الإعداد لا قاعدة ولا جلسة: رسالة ثابتة باللغتين (i18n-data)
+    echo '<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;padding:2rem">'
+       . '<h1 dir="rtl">التطبيق غير مُعد بعد</h1><p dir="rtl">انسخ الملف <code>app/config/config.sample.php</code> إلى ' // i18n-data
+       . '<code>app/config/config.php</code> وعدّل بيانات قاعدة البيانات.</p>' // i18n-data
+       . '<h1>Application non configurée</h1><p>Copiez <code>app/config/config.sample.php</code> vers '
+       . '<code>app/config/config.php</code> et renseignez la base de données.</p></body>';
     exit;
 }
 $GLOBALS['__config'] = require $configFile;
@@ -75,7 +78,7 @@ set_exception_handler(static function (Throwable $e) use ($debug): void {
         if (!headers_sent()) {
             header('Content-Type: application/json; charset=utf-8');
         }
-        echo json_encode(['ok' => false, 'message' => 'حدث خطأ غير متوقع. رقم المرجع: ' . $ref], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => false, 'message' => __('msg.unexpected_error', ['ref' => $ref])], JSON_UNESCAPED_UNICODE);
         return;
     }
     if ($debug) {

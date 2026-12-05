@@ -27,7 +27,7 @@ final class SetupController extends Controller
     public function show(): void
     {
         $this->guardOpen();
-        $this->view('auth/setup', ['pageTitle' => 'إعداد حساب مالك المنصة'], 'auth');
+        $this->view('auth/setup', ['pageTitle' => __('creation_du_compte_proprietaire_de_la')], 'auth');
     }
 
     public function store(): void
@@ -36,7 +36,7 @@ final class SetupController extends Controller
         if (!hash_equals((string) config('app.setup_key'), (string) ($_POST['setup_key'] ?? ''))) {
             Audit::log('login_failed', 'platform', null, ['setup' => 'bad key'], null);
             usleep(800000);
-            $this->flash('danger', 'مفتاح الإعداد غير صحيح.');
+            $this->flash('danger', __('cle_d_installation_incorrecte'));
             $this->redirect('/setup');
         }
         [$data, $errors] = Validator::make($_POST, [
@@ -45,13 +45,13 @@ final class SetupController extends Controller
             'password'  => 'required|string',
         ]);
         if (!$errors && (int) DB::value('SELECT COUNT(*) FROM users WHERE school_id IS NULL AND username = ?', [$data['username']]) > 0) {
-            $errors['username'] = 'اسم المستخدم مستعمل.';
+            $errors['username'] = __('nom_d_utilisateur_deja_utilise');
         }
         if (!$errors && ($p = Auth::passwordProblem((string) $data['password'], (string) $data['username']))) {
             $errors['password'] = $p;
         }
         if (!$errors && ($data['password'] ?? '') !== ($_POST['password_confirmation'] ?? null)) {
-            $errors['password'] = 'تأكيد كلمة المرور غير مطابق.';
+            $errors['password'] = __('la_confirmation_du_mot_de_passe');
         }
         if ($errors) {
             $this->keepOld($_POST);
@@ -64,7 +64,7 @@ final class SetupController extends Controller
         ]);
         Audit::log('create', 'user', $id, ['owner_setup' => true], null);
         $this->clearOld();
-        $this->flash('success', 'تم إنشاء حساب مالك المنصة. سجّل الدخول، واحذف setup_key من config.php.');
+        $this->flash('success', __('compte_proprietaire_cree_connectez_vous'));
         $this->redirect('/login');
     }
 }

@@ -18,7 +18,7 @@ final class SubjectController extends Controller
         $levels = Curriculum::levelsForStage((string) (Tenant::school()['stage'] ?? 'both'));
         // أضف المستويات المستعملة فعلاً في الأقسام
         foreach (DB::all("SELECT DISTINCT level_code FROM classes WHERE school_id = ? AND level_code IS NOT NULL AND level_code <> ''", [sid()]) as $r) {
-            $levels[$r['level_code']] = Curriculum::LEVELS[$r['level_code']] ?? $r['level_code'];
+            $levels[$r['level_code']] = Curriculum::levels()[$r['level_code']] ?? $r['level_code'];
         }
         uksort($levels, static fn($a, $b) => array_search($a, array_keys(Curriculum::LEVELS)) <=> array_search($b, array_keys(Curriculum::LEVELS)));
         $level = array_key_exists((string) $this->query('level'), $levels) ? $this->query('level') : (string) array_key_first($levels);
@@ -41,7 +41,7 @@ final class SubjectController extends Controller
             [sid()]
         );
         $this->view('subjects/index', [
-            'pageTitle' => 'المواد والضوارب', 'levels' => $levels, 'level' => $level, 'series' => $series,
+            'pageTitle' => __('matieres_et_coefficients'), 'levels' => $levels, 'level' => $level, 'series' => $series,
             'plan' => $plan, 'subjects' => $subjects, 'primary' => Curriculum::isPrimary($level),
         ]);
     }
@@ -56,7 +56,7 @@ final class SubjectController extends Controller
     {
         [$d, $err] = Validator::make($_POST, ['name_ar' => 'required|string|max:100', 'name_fr' => 'nullable|string|max:100']);
         if (!$err && DB::value('SELECT id FROM subjects WHERE school_id = ? AND name_ar = ?', [sid(), $d['name_ar']])) {
-            $err['name_ar'] = 'توجد مادة بهذا الاسم.';
+            $err['name_ar'] = __('une_matiere_porte_deja_ce_nom');
         }
         if ($err) {
             $this->flash('danger', implode("\n", $err));
@@ -64,7 +64,7 @@ final class SubjectController extends Controller
         }
         $id = DB::insert('subjects', $d + ['max_score' => 20, 'coefficient' => 1, 'display_order' => 50]);
         Audit::log('create', 'subject', $id, ['name' => $d['name_ar']]);
-        $this->flash('success', 'تمت إضافة المادة «' . $d['name_ar'] . '». أضفها الآن إلى المستويات التي تُدرَّس فيها.');
+        $this->flash('success', __('matiere_ajoutee') . $d['name_ar'] . __('ajoutez_la_maintenant_aux_niveaux_ou'));
         $this->back2();
     }
 
@@ -78,7 +78,7 @@ final class SubjectController extends Controller
         }
         DB::update('subjects', $d, $id);
         Audit::log('update', 'subject', $id, ['name' => $d['name_ar']]);
-        $this->flash('success', 'تم حفظ المادة.');
+        $this->flash('success', __('matiere_enregistree'));
         $this->back2();
     }
 
@@ -86,13 +86,13 @@ final class SubjectController extends Controller
     {
         $s = DB::find('subjects', $id) ?? $this->notFound();
         if ((int) DB::value('SELECT COUNT(*) FROM results WHERE subject_id = ? AND school_id = ?', [$id, sid()]) > 0) {
-            $this->flash('warning', 'لا يمكن حذف مادة لها درجات مسجلة.');
+            $this->flash('warning', __('impossible_de_supprimer_une_matiere_qui'));
             $this->back2();
         }
         // خطط المستويات وإسناد الأساتذة تُحذف معها تلقائياً (ON DELETE CASCADE)
         DB::delete('subjects', $id);
         Audit::log('delete', 'subject', $id, ['name' => $s['name_ar']]);
-        $this->flash('success', 'تم حذف المادة.');
+        $this->flash('success', __('matiere_supprimee'));
         $this->back2();
     }
 
@@ -118,17 +118,17 @@ final class SubjectController extends Controller
         $series = (string) Curriculum::normalizeSeries($level, (string) ($_POST['series'] ?? ''));
         $subjectId = (int) ($_POST['subject_id'] ?? 0);
         if (!isset(Curriculum::LEVELS[$level]) || !DB::find('subjects', $subjectId)) {
-            $this->flash('danger', 'بيانات غير صالحة.');
+            $this->flash('danger', __('donnees_invalides'));
             $this->back2();
         }
         if (DB::value("SELECT id FROM subject_plans WHERE school_id = ? AND level_code = ? AND COALESCE(series,'') = ? AND subject_id = ?", [sid(), $level, $series, $subjectId])) {
-            $this->flash('warning', 'المادة موجودة في هذا المستوى.');
+            $this->flash('warning', __('la_matiere_existe_deja_a_ce'));
             $this->back2();
         }
         $d = $this->planInput();
         DB::insert('subject_plans', $d + ['level_code' => $level, 'series' => $series ?: null, 'subject_id' => $subjectId]);
         Audit::log('create', 'subject', $subjectId, ['level' => $level, 'series' => $series]);
-        $this->flash('success', 'أضيفت المادة إلى ' . Curriculum::levelLabel($level, $series ?: null) . '.');
+        $this->flash('success', __('matiere_ajoutee_a') . Curriculum::levelLabel($level, $series ?: null) . '.');
         $this->back2($level, $series ?: null);
     }
 
@@ -138,7 +138,7 @@ final class SubjectController extends Controller
         $d = $this->planInput();
         DB::update('subject_plans', $d, $id);
         Audit::log('update', 'subject', (int) $p['subject_id'], ['level' => $p['level_code'], 'coef' => $d['coefficient'], 'max' => $d['max_score']]);
-        $this->flash('success', 'تم الحفظ.');
+        $this->flash('success', __('enregistre_2'));
         $this->back2($p['level_code'], $p['series']);
     }
 
@@ -147,7 +147,7 @@ final class SubjectController extends Controller
         $p = DB::find('subject_plans', $id) ?? $this->notFound();
         DB::delete('subject_plans', $id);
         Audit::log('delete', 'subject', (int) $p['subject_id'], ['level' => $p['level_code']]);
-        $this->flash('success', 'أزيلت المادة من هذا المستوى (الدرجات المسجلة لم تُحذف).');
+        $this->flash('success', __('matiere_retiree_de_ce_niveau_les'));
         $this->back2($p['level_code'], $p['series']);
     }
 
@@ -156,7 +156,7 @@ final class SubjectController extends Controller
         $level = (string) ($_POST['level_code'] ?? '');
         $series = (string) ($_POST['series'] ?? '');
         if (!isset(Curriculum::LEVELS[$level])) {
-            $this->flash('danger', 'مستوى غير صالح.');
+            $this->flash('danger', __('niveau_invalide'));
             $this->back2();
         }
         $series = Curriculum::normalizeSeries($level, $series ?: null);
@@ -165,12 +165,12 @@ final class SubjectController extends Controller
         Audit::log('update', 'subject', null, ['template' => $level, 'series' => $series] + $r);
         $msg = [];
         if ($r['added']) {
-            $msg[] = "أضيفت {$r['added']} مادة";
+            $msg[] = __('msg.subjects_added', ['n' => $r['added']]);
         }
         if ($r['updated']) {
-            $msg[] = "عُدّلت قيم {$r['updated']} مادة";
+            $msg[] = __('msg.subjects_updated', ['n' => $r['updated']]);
         }
-        $this->flash('success', $msg ? implode(' و', $msg) . ' حسب القالب.' : 'المواد والضوارب مطابقة للقالب مسبقاً.');
+        $this->flash('success', $msg ? implode(__('et'), $msg) . __('selon_le_modele') : __('les_matieres_et_coefficients_corresponde'));
         $this->back2($level, $series);
     }
 }

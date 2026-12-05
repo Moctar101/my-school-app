@@ -13,13 +13,16 @@ final class School
      * ترتيب الإدراج عند الاسترجاع هو العكس.
      */
     public const DATA_TABLES = [
-        'grade_log', 'results', 'attendance_students', 'payments', 'teacher_assignments', 'enrollments', 'students',
+        'tt_entries', 'tt_hours', 'tt_unavailable', 'tt_periods', 'grade_log', 'results', 'attendance_students', 'payments', 'teacher_assignments', 'enrollments', 'students',
         'subject_plans', 'staff_attendance', 'salaries', 'expenses', 'expense_categories', 'users', 'employees',
         'classes', 'subjects', 'school_years', 'settings',
     ];
 
+    /** جداول أُضيفت بعد الإطلاق: النسخ الاحتياطية الأقدم لا تحتويها فتُسترجع فارغة */
+    public const LATER_TABLES = ['tt_entries', 'tt_hours', 'tt_unavailable', 'tt_periods'];
+
     /** تصنيفات المصاريف الجاهزة لكل مدرسة جديدة */
-    public const EXPENSE_CATEGORIES = ['رواتب', 'وقود', 'كهرباء وماء', 'صيانة', 'أثاث', 'لوازم', 'أخرى'];
+    public const EXPENSE_CATEGORIES = ['expcat.0', 'expcat.1', 'expcat.2', 'expcat.3', 'expcat.4', 'expcat.5', 'expcat.6'];
 
     /**
      * حذف كل بيانات مدرسة. $keepUsers: يبقي حسابات الدخول غير المرتبطة بموظفين (لإعادة تعيين مدرسة العرض).
@@ -38,7 +41,7 @@ final class School
 
     public static function seedExpenseCategories(int $schoolId): void
     {
-        foreach (self::EXPENSE_CATEGORIES as $i => $name) {
+        foreach (array_map(static fn($k) => __($k), self::EXPENSE_CATEGORIES) as $i => $name) {
             DB::run('INSERT IGNORE INTO expense_categories (school_id, name, display_order) VALUES (?, ?, ?)', [$schoolId, $name, $i + 1]);
         }
     }

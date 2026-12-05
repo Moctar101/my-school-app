@@ -252,7 +252,7 @@ final class Demo
                     }
                     $days[$d] = true;
                     $st = mt_rand(1, 10);
-                    $absences[] = [$id, $enr, $d, 'اليوم كاملاً', $st <= 6 ? 'absent' : ($st <= 8 ? 'excused' : 'late'), $adminId];
+                    $absences[] = [$id, $enr, $d, 'day', $st <= 6 ? 'absent' : ($st <= 8 ? 'excused' : 'late'), $adminId];
                 }
             }
         }

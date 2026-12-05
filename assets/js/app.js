@@ -8,7 +8,15 @@
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var base = document.body.dataset.base || '';
   var csrf = document.body.dataset.csrf || '';
-  var fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
+  var rtl = document.documentElement.dir !== 'ltr';
+  var fmt = function (n) { return Math.round(n).toLocaleString(rtl ? 'en-US' : 'fr-FR'); };
+  // نصوص الواجهة حسب اللغة: تأتي من الخادم في <script type="application/json" id="i18n"> (مفاتيح js.* في lang/)
+  var T = (function () { var n = document.getElementById('i18n'); try { return n ? JSON.parse(n.textContent) : {}; } catch (err) { return {}; } })();
+  function t(k, vars) {
+    var s = T[k] !== undefined ? T[k] : k;
+    if (vars) Object.keys(vars).forEach(function (v) { s = s.split('{' + v + '}').join(String(vars[v])); });
+    return s;
+  }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -47,6 +55,25 @@
       }
     }
     if (a === 'print') { e.preventDefault(); window.print(); }
+    if (a === 'copy') {
+      var txt = t.dataset.text || '', done = function () { var o = t.dataset.done, lb = t.querySelector('span') || t; if (o) { var old = lb.textContent; lb.textContent = o; setTimeout(function () { lb.textContent = old; }, 1800); } };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, function () {});
+      else { var ta = el('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (err) { /* تجاهل */ } ta.remove(); }
+    }
+  });
+
+  // ---------------- تذكّر آخر رمز مدرسة على الهاتف ----------------
+  // (احتياط إضافي لكعكة الخادم: إن مُسحت الكعكات يبقى الرمز في التخزين المحلي)
+  $$('form[data-remember-code]').forEach(function (f) {
+    var c = f.querySelector('[name="school_code"]');
+    if (!c) return;
+    try {
+      var saved = localStorage.getItem('school_code');
+      if (!c.value && saved && /^[a-z0-9-]{2,20}$/.test(saved)) { c.value = saved; var u = f.querySelector('[name="username"]'); if (u) u.focus(); }
+    } catch (err) { /* تجاهل */ }
+    f.addEventListener('submit', function () {
+      try { var v = c.value.trim().toLowerCase(); if (v) localStorage.setItem('school_code', v); } catch (err) { /* تجاهل */ }
+    });
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.body.classList.remove('sidebar-open'); });
 
@@ -157,7 +184,7 @@
   // صورة الهاتف (4000×3000، 4-8 م.ب) تُصغَّر إلى 1600 بكسل للضلع الأطول بصيغة JPEG جودة 0.85،
   // فيصبح الرفع سريعاً على شبكة ضعيفة ولا تُرفض الصورة. فحص الخادم يبقى للحماية فقط.
   var IMG_MAX = 1600, IMG_Q = 0.85;
-  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' م.ب' : Math.round(n / 1024) + ' ك.ب'; }
+  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + t('js.mb') : Math.round(n / 1024) + t('js.kb'); }
   function loadImage(file) {
     if (window.createImageBitmap) {
       return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function () { return createImageBitmap(file); });
@@ -212,7 +239,7 @@
       if (!file || !/^image\//.test(file.type)) return;
       inp.setAttribute('data-busy', '1');
       buttons.forEach(function (b) { b.disabled = true; });   // لا إرسال قبل انتهاء التصغير
-      note.textContent = 'جارٍ تجهيز الصورة…';
+      note.textContent = t('js.img_preparing');
       shrinkImage(file, inp.hasAttribute('data-keep-png')).then(function (r) {
         note.textContent = '';
         if (r) {
@@ -221,13 +248,13 @@
             dt.items.add(r.file);
             inp.files = dt.files;
             var dim = function (a, b) { var x = document.createElement('bdi'); x.dir = 'ltr'; x.textContent = a + '×' + b; return x; };
-            note.append('صُغّرت الصورة إلى ', dim(r.w, r.h), ' (كانت ', dim(r.from[0], r.from[1]),
-              ')، والحجم من ' + kb(file.size) + ' إلى ' + kb(r.file.size) + '.');
+            note.append(t('js.img_resized'), dim(r.w, r.h), t('js.img_was'), dim(r.from[0], r.from[1]),
+              t('js.img_size', { from: kb(file.size), to: kb(r.file.size) }));
           } catch (e) { /* متصفح قديم: تُرفع الصورة الأصلية ويتولاها الخادم */ }
         }
         show(inp.files[0]);
       }).catch(function () {
-        note.textContent = 'تعذّر قراءة الصورة في المتصفح؛ ستُرفع كما هي.';
+        note.textContent = t('js.img_unreadable');
         show(file);
       }).then(function () {
         inp.removeAttribute('data-busy');
@@ -255,7 +282,7 @@
     try { d = JSON.parse(box.dataset.chart); } catch (err) { return; }
     if (!d.labels || !d.labels.length) return;
     var ns = 'http://www.w3.org/2000/svg';
-    var W = 640, H = 240, padL = 8, padR = 52, padT = 10, padB = 28;
+    var W = 640, H = 240, padL = rtl ? 8 : 52, padR = rtl ? 52 : 8, padT = 10, padB = 28;
     var max = 0;
     d.series.forEach(function (s) { s.values.forEach(function (v) { if (v > max) max = v; }); });
     if (max <= 0) max = 1;
@@ -270,15 +297,15 @@
     for (var i = 0; i <= 4; i++) {
       var y = padT + (H - padT - padB) * (1 - i / 4);
       grid.appendChild(mk('line', { x1: padL, x2: W - padR, y1: y, y2: y }));
-      var tx = mk('text', { x: W - padR + 6, y: y + 4, 'text-anchor': 'start' }); tx.textContent = fmt(top * i / 4); axis.appendChild(tx);
+      var tx = mk('text', rtl ? { x: W - padR + 6, y: y + 4, 'text-anchor': 'start' } : { x: padL - 6, y: y + 4, 'text-anchor': 'end' }); tx.textContent = fmt(top * i / 4); axis.appendChild(tx);
     }
     svg.appendChild(grid);
     var n = d.labels.length, groupW = (W - padL - padR) / n, barW = Math.min(18, groupW / (d.series.length + 1.2));
     var tip = el('div', 'chart-tip'); tip.hidden = true;
     box.style.position = 'relative';
     d.labels.forEach(function (lab, idx) {
-      // اتجاه RTL: الشهر الأول على اليمين
-      var gx = W - padR - groupW * (idx + 1);
+      // بالعربية الشهر الأول على اليمين، وبالفرنسية على اليسار
+      var gx = rtl ? W - padR - groupW * (idx + 1) : padL + groupW * idx;
       d.series.forEach(function (s, si) {
         var v = s.values[idx] || 0, h = (H - padT - padB) * v / top;
         var x = gx + (groupW - barW * d.series.length) / 2 + si * barW;
@@ -347,9 +374,9 @@
       var cell = row[0] && row[0].closest('tr').querySelector('[data-avg]');
       if (!cell) return;
       var val = function (ev) { var i = row.filter(function (x) { return x.dataset.eval === ev; })[0]; var v = i ? norm(i.value) : ''; return v === '' || isNaN(v) ? null : Number(v); };
-      var devs = [val('فرض1'), val('فرض2')].filter(function (v) { return v !== null; });
+      var devs = [val('فرض1'), val('فرض2')].filter(function (v) { return v !== null; }); // i18n-data: رموز التقييم المخزنة
       var dev = devs.length ? devs.reduce(function (a, b) { return a + b; }, 0) / devs.length : null;
-      var comp = val('امتحان');
+      var comp = val('امتحان'); // i18n-data
       var r = dev !== null && comp !== null ? (dev + comp * weight) / (1 + weight) : (comp !== null ? comp : dev);
       cell.textContent = r === null ? '' : (Math.round(r * 100) / 100).toString();
     };
@@ -358,7 +385,7 @@
     var saveDraft = function () {
       if (!store || !key) return;
       try { store.setItem(key, JSON.stringify({ t: Date.now(), v: snapshot() })); } catch (err) { return; }
-      if (state) state.textContent = '· مسودة محفوظة على هذا الجهاز';
+      if (state) state.textContent = t('js.draft_saved');
     };
     var changed = function (inp) {
       if (inp.classList.contains('grade-input')) check(inp);
@@ -424,7 +451,7 @@
           banner.querySelector('[data-draft-restore]').addEventListener('click', function () {
             fields.forEach(function (f) { if (f.name in draft.v && !f.disabled) { f.value = draft.v[f.name]; if (f.classList.contains('grade-input')) check(f); } });
             refresh(); dirty = true; banner.hidden = true;
-            if (state) state.textContent = '· مسودة مسترجعة — اضغط حفظ';
+            if (state) state.textContent = t('js.draft_restored');
           });
           banner.querySelector('[data-draft-discard]').addEventListener('click', function () { store.removeItem(key); banner.hidden = true; });
         }
@@ -437,7 +464,7 @@
       if (navigator.onLine === false) {
         e.preventDefault(); e.stopImmediatePropagation();
         saveDraft();
-        if (state) state.textContent = '· لا اتصال: الدرجات محفوظة على هذا الجهاز، أعد الحفظ عند عودة الشبكة';
+        if (state) state.textContent = t('js.draft_offline');
         return;
       }
       saveDraft(); // تبقى حتى يؤكد الخادم الحفظ (تطابق القيم عند العودة)
@@ -507,20 +534,20 @@
         var lab = form.querySelector('label[for="' + cb.id + '"]');
         lab.classList.toggle('is-paid', closed);
         lab.classList.toggle('is-partial', st.status === 'partial');
-        lab.querySelector('small').textContent = st.status === 'paid' ? 'مدفوع' : st.status === 'exempt' ? 'معفى'
-          : st.status === 'partial' ? 'باقي ' + (st.remaining !== null ? fmt(st.remaining) : '') : (cb.dataset.year || '');
+        lab.querySelector('small').textContent = st.status === 'paid' ? t('js.paid') : st.status === 'exempt' ? t('js.exempt')
+          : st.status === 'partial' ? t('js.remaining') + (st.remaining !== null ? fmt(st.remaining) : '') : (cb.dataset.year || '');
       });
       if (due !== undefined) {
         fee.dataset.due = due === null ? '' : due;
         fee.value = due ? Math.round(due) : '';
-        if (dueLabel) dueLabel.textContent = due === null ? 'الرسوم غير محددة' : (due > 0 ? 'الرسوم: ' + fmt(due) + ' أوقية' : 'معفى من الرسوم');
+        if (dueLabel) dueLabel.textContent = due === null ? t('js.fee_undefined') : (due > 0 ? t('js.fee', { amount: fmt(due) + t('mru') }) : t('js.fee_exempt'));
       }
       recalc();
     }
     function choose(s) {
       idInput.value = s.id;
       picked.querySelector('[data-student-name]').textContent = s.name;
-      picked.querySelector('[data-student-class]').textContent = s['class'] + (s.number ? ' · رقم ' + s.number : '');
+      picked.querySelector('[data-student-class]').textContent = s['class'] + (s.number ? t('js.number') + s.number : '');
       var parts = String(s.name).trim().split(/\s+/);
       picked.querySelector('.avatar').textContent = (parts[0] || '').charAt(0) + (parts[1] || '').charAt(0);
       picked.classList.remove('d-none');
@@ -539,7 +566,7 @@
         li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(s); });
         list.appendChild(li);
       });
-      if (!items.length && q.value.trim()) { var li = el('li', null, 'لا نتائج'); li.setAttribute('aria-disabled', 'true'); list.appendChild(li); }
+      if (!items.length && q.value.trim()) { var li = el('li', null, t('js.no_results')); li.setAttribute('aria-disabled', 'true'); list.appendChild(li); }
       list.hidden = !q.value.trim() && !cls.value;
     }
     function search() {
@@ -566,13 +593,13 @@
     });
     form.addEventListener('submit', function (e) {
       var msg = null;
-      if (!idInput.value || idInput.value === '0') msg = 'اختر التلميذ أولاً.';
-      else if (!isMonthly()) { if (!(Number(amount.value) > 0)) msg = 'أدخل المبلغ المدفوع.'; }
-      else if (!$$('[data-months] input:checked', form).length) msg = 'اختر شهراً واحداً على الأقل.';
-      else if (!(Number(fee.value) > 0)) msg = 'أدخل مبلغ الرسوم الشهرية.';
+      if (!idInput.value || idInput.value === '0') msg = t('js.pick_student');
+      else if (!isMonthly()) { if (!(Number(amount.value) > 0)) msg = t('js.enter_amount'); }
+      else if (!$$('[data-months] input:checked', form).length) msg = t('js.pick_month');
+      else if (!(Number(fee.value) > 0)) msg = t('js.enter_fee');
       else {
         var over = $$('[data-months] input:checked', form).filter(function (cb) { return cb.dataset.remaining && Number(fee.value) > Number(cb.dataset.remaining) + 0.001; });
-        if (over.length) msg = 'المبلغ يتجاوز المتبقي من شهر جزئي (' + fmt(Number(over[0].dataset.remaining)) + ' أوقية).';
+        if (over.length) msg = t('js.over_partial', { amount: fmt(Number(over[0].dataset.remaining)) + t('mru') });
       }
       if (msg) {
         e.preventDefault(); e.stopImmediatePropagation();
@@ -594,19 +621,19 @@
       (function step() {
         fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
-          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var er = new Error(j.error || r.status); er.status = r.status; throw er; } return j; }); })
           .then(function (j) {
             tries = 0;
             bar.max = j.total; bar.value = j.done;
-            status.textContent = 'تمت معالجة ' + fmt(j.done) + ' من ' + fmt(j.total) + ' — أُضيف ' + fmt(j.inserted) + '.';
+            status.textContent = t('js.import_progress', { done: fmt(j.done), total: fmt(j.total), inserted: fmt(j.inserted) });
             if (j.finished) { window.location.href = j.url; } else { step(); }
           })
           .catch(function (err) {
             // انقطاع مؤقت: إعادة المحاولة 3 مرات ثم يبقى زر «متابعة» (التقدم محفوظ على الخادم)
-            if (++tries <= 3 && !/اربط/.test(String(err.message))) { setTimeout(step, 1500 * tries); return; }
-            status.textContent = 'توقف الاستيراد: ' + err.message + '. اضغط «متابعة» لإكماله من حيث توقف.';
+            if (++tries <= 3 && !(err.status >= 400 && err.status < 500)) { setTimeout(step, 1500 * tries); return; }
+            status.textContent = t('js.import_stopped', { error: err.message });
             btn.disabled = false;
-            btn.lastChild.textContent = ' متابعة الاستيراد';
+            btn.lastChild.textContent = ' ' + t('js.import_continue');
           });
       })();
     });

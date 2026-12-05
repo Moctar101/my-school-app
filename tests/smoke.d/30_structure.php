@@ -103,14 +103,14 @@ check($cnt('SELECT COUNT(*) FROM results WHERE enrollment_id = ?', [$e3[0]['id']
     'درجات السنة الماضية باقية على قسمها');
 check($cnt('SELECT COUNT(*) FROM enrollments WHERE school_id = ?', [$schoolId]) === $before + 2, 'تسجيل واحد جديد لكل ناجح');
 $admin->get('/results/transcript/' . $students[3] . '?year_id=' . $curYear . '&term=3');
-check(str_contains($admin->last, 'ينتقل'), 'كشف السنة الماضية متاح بعد الترحيل');
+check(str_contains($admin->last, 'ينتقل') || str_contains($admin->last, 'تنتقل'), 'كشف السنة الماضية متاح بعد الترحيل');
 // المحاسب لا يسجل دفعة لتلميذ غير مسجل في السنة الحالية (السنة الحالية لم تتغير بعد)
 $acc->get('/payments/create?student_id=' . $students[3]);
 check(str_contains($acc->last, 'name="months[]"'), 'الدفع ما زال على تسجيل السنة الحالية');
 
 echo "== 2-أ: رمز المدرسة في لوحة المالك وصفحة المستخدمين\n";
 $admin->get('/users');
-check(str_contains($admin->last, '>najah<') && str_contains($admin->last, 'school=najah'), 'صفحة المستخدمين تعرض رمز المدرسة ورابط الدخول');
+check(str_contains($admin->last, '>najah<') && str_contains($admin->last, '/s/najah'), 'صفحة المستخدمين تعرض رمز المدرسة ورابط الدخول');
 $fid = (int) q("SELECT id FROM schools WHERE code = 'falah'")[0]['id'];
 $owner->get('/platform/schools/' . $fid);
 $sf = ['name' => 'مدرسة الفلاح', 'stage' => 'primary', 'city' => 'روصو', 'phone' => '22111111'];

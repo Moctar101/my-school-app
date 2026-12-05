@@ -7,6 +7,13 @@ declare(strict_types=1);
 define('BASE_PATH', sys_get_temp_dir() . '/upload_test_' . getmypid());
 @mkdir(BASE_PATH . '/storage/uploads', 0777, true);
 require __DIR__ . '/../app/Core/Upload.php';
+/** الرسائل تمر بالترجمة (الاختبار لا يحمّل التطبيق كاملاً: قاموس العربية مباشرة) */
+function __(string $key, array $vars = []): string
+{
+    static $d = null;
+    $d ??= require __DIR__ . '/../lang/ar.php';
+    return $d[$key] ?? $key;
+}
 use App\Core\Upload;
 
 $ok = 0;

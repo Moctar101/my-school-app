@@ -19,7 +19,7 @@ final class RegisterController extends Controller
         if (Auth::check()) {
             $this->redirect('/');
         }
-        $this->view('auth/register', ['pageTitle' => 'تسجيل مدرسة', 'open' => Settings::platform('registration_open', '1') === '1'], 'auth');
+        $this->view('auth/register', ['pageTitle' => __('inscrire_un_etablissement'), 'open' => Settings::platform('registration_open', '1') === '1'], 'auth');
     }
 
     public function store(): void
@@ -34,7 +34,7 @@ final class RegisterController extends Controller
         $ip = client_ip();
         $recent = (int) DB::value("SELECT COUNT(*) FROM audit_log WHERE action = 'register' AND ip = ? AND created_at >= ?", [$ip, date('Y-m-d H:i:s', time() - 86400)]);
         if ($recent >= 3) {
-            $this->flash('danger', 'تم تسجيل عدة مدارس من هذا الجهاز اليوم. تواصل مع إدارة المنصة.');
+            $this->flash('danger', __('plusieurs_etablissements_ont_deja_ete_in'));
             $this->redirect('/register');
         }
         [$d, $err] = Validator::make($_POST, [
@@ -48,16 +48,16 @@ final class RegisterController extends Controller
             'password'    => 'required|string',
         ]);
         if (!$err && (int) DB::value('SELECT COUNT(*) FROM schools WHERE code = ?', [$d['school_code']]) > 0) {
-            $err['school_code'] = 'رمز المدرسة مستعمل، اختر غيره.';
+            $err['school_code'] = __('code_d_etablissement_deja_utilise_choisi');
         }
         if (!$err && ($p = Auth::passwordProblem((string) $d['password'], (string) $d['username']))) {
             $err['password'] = $p;
         }
         if (!$err && ($d['password'] ?? '') !== ($_POST['password_confirmation'] ?? null)) {
-            $err['password'] = 'تأكيد كلمة المرور غير مطابق.';
+            $err['password'] = __('la_confirmation_du_mot_de_passe');
         }
         if (!$err && empty($_POST['terms'])) {
-            $err['terms'] = 'يجب الموافقة على شروط الاستخدام.';
+            $err['terms'] = __('vous_devez_accepter_les_conditions_d');
         }
         if ($err) {
             $this->keepOld($_POST);
@@ -88,7 +88,7 @@ final class RegisterController extends Controller
         });
         Audit::log('register', 'school', $schoolId, ['name' => $d['school_name'], 'city' => $d['city']], $schoolId);
         $this->clearOld();
-        $this->flash('success', 'تم تسجيل «' . $d['school_name'] . '» وتفعيل الحساب: فترة تجريبية مجانية ' . self::trialDays() . ' يوماً. رمز مدرستك: ' . $d['school_code'] . ' — سجّل الدخول الآن.');
+        $this->flash('success', __('p219') . $d['school_name'] . __('est_inscrit_et_le_compte_active') . self::trialDays() . __('jours_code_de_votre_etablissement') . $d['school_code'] . __('connectez_vous_maintenant'));
         $this->redirect('/login', ['school' => $d['school_code']]);
     }
 

@@ -17,7 +17,13 @@ final class Student
     public const FIELDS = ['full_name', 'gender', 'birth_date', 'national_id', 'school_number',
         'guardian_name', 'guardian_relation', 'guardian_phone', 'guardian2_name', 'guardian2_relation', 'guardian2_phone', 'primary_guardian'];
 
-    public const RELATIONS = ['father' => 'الأب', 'mother' => 'الأم', 'brother' => 'الأخ', 'uncle' => 'العم/الخال', 'other' => 'آخر'];
+    public const RELATIONS = ['father' => 'relation.father', 'mother' => 'relation.mother', 'brother' => 'relation.brother', 'uncle' => 'relation.uncle', 'other' => 'relation.other'];
+
+    /** @return array<string,string> مترجمة بلغة الواجهة */
+    public static function relations(): array
+    {
+        return array_map(static fn($k) => __($k), self::RELATIONS);
+    }
 
     /** ولي الأمر الأساسي (لواتساب والوصولات): wa_name و wa_phone، مع إبقاء أعمدة الولي الأول */
     public const WA_COLS = "s.guardian_name, s.guardian_phone,
@@ -174,16 +180,16 @@ final class Student
     public static function canPurge(array $s): array
     {
         if (empty($s['archived_at'])) {
-            return [false, 'أرشف التلميذ أولاً.'];
+            return [false, __('archivez_d_abord_l_eleve')];
         }
         $days = self::purgeAfterDays();
         $allowed = date('Y-m-d H:i:s', strtotime((string) $s['archived_at'] . " +$days days"));
         if ($allowed > date('Y-m-d H:i:s')) {
-            return [false, 'الحذف النهائي متاح بعد ' . date_ar(substr($allowed, 0, 10)) . ' (' . $days . ' يوماً من الأرشفة).'];
+            return [false, __('la_suppression_definitive_est_possible') . date_ar(substr($allowed, 0, 10)) . ' (' . $days . __('jours_apres_l_archivage')];
         }
         $paid = (int) DB::value('SELECT COUNT(*) FROM payments p JOIN enrollments e ON e.id = p.enrollment_id WHERE e.student_id = ? AND p.school_id = ?', [(int) $s['id'], sid()]);
         if ($paid > 0) {
-            return [false, 'له ' . $paid . ' دفعة مسجلة: يبقى مؤرشفاً للحفاظ على السجل المالي.'];
+            return [false, __('il_a') . $paid . __('paiement_s_enregistre_s_il_reste')];
         }
         return [true, null];
     }

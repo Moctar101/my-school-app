@@ -38,7 +38,7 @@ final class Auth
         $ip = client_ip();
         if (self::tooManyAttempts($key, $ip)) {
             Audit::log('login_blocked', 'user', null, ['username' => $key]);
-            return ['ok' => false, 'message' => 'محاولات كثيرة غير ناجحة. أعد المحاولة بعد ' . self::WINDOW_MINUTES . ' دقيقة.'];
+            return ['ok' => false, 'message' => __('trop_de_tentatives_echouees_reessayez_da') . self::WINDOW_MINUTES . __('minutes')];
         }
 
         $row = self::lookup($code, $username);
@@ -51,10 +51,10 @@ final class Auth
         if (!$valid) {
             usleep(random_int(200000, 500000));
             Audit::log('login_failed', 'user', $row ? (int) $row['id'] : null, ['username' => $key], $row['school_id'] ?? null);
-            return ['ok' => false, 'message' => 'رمز المدرسة أو اسم المستخدم أو كلمة المرور غير صحيحة.'];
+            return ['ok' => false, 'message' => __('code_d_etablissement_nom_d_utilisateur')];
         }
         if (!$active) {
-            return ['ok' => false, 'message' => 'هذا الحساب معطّل. تواصل مع مدير المدرسة.'];
+            return ['ok' => false, 'message' => __('ce_compte_est_desactive_contactez_le')];
         }
 
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) {
@@ -117,20 +117,26 @@ final class Auth
         }
         self::$loaded = true;
         $s = $_SESSION['auth'] ?? null;
-        if (!is_array($s) || empty($s['id'])) {
-            return null;
-        }
         $idle = (int) config('app.idle_timeout_minutes', 30) * 60;
         $max = (int) config('app.session_lifetime_hours', 10) * 3600;
         $now = time();
-        if (($now - (int) $s['last_seen']) > $idle || ($now - (int) $s['login_at']) > $max
-            || !hash_equals((string) $s['fp'], self::fingerprint())) {
+        if (is_array($s) && !empty($s['id']) && (($now - (int) $s['last_seen']) > $idle || ($now - (int) $s['login_at']) > $max
+            || !hash_equals((string) $s['fp'], self::fingerprint()))) {
             self::logout();
             Session::start();
-            Session::flash('warning', 'انتهت الجلسة لأسباب أمنية. سجّل الدخول من جديد.');
-            return null;
+            self::$loaded = true;
+            if (!self::fromRemember()) {
+                Session::flash('warning', __('session_expiree_pour_des_raisons_de'));
+                return null;
+            }
+            $s = $_SESSION['auth'];
+        } elseif (!is_array($s) || empty($s['id'])) {
+            if (!self::fromRemember()) {
+                return null;
+            }
+            $s = $_SESSION['auth'];
         }
-        $row = DB::one('SELECT id, username, full_name, role_id, school_id, employee_id, is_active, is_tester FROM users WHERE id = ?', [(int) $s['id']]);
+        $row = DB::one('SELECT id, username, full_name, role_id, school_id, employee_id, is_active, is_tester, locale FROM users WHERE id = ?', [(int) $s['id']]);
         if (!$row || (int) $row['is_active'] !== 1) {
             self::logout();
             return null;
@@ -179,6 +185,125 @@ final class Auth
         return $u !== null && in_array($u['role_id'], $roles, true);
     }
 
+    // ------------------------------------------------------------------
+    // «تذكرني» 30 يوماً: كعكة selector.validator، وفي القاعدة sha256(validator) وبصمة المتصفح.
+    // لا تُستعمل لمالك المنصة. تُلغى من «حسابي» أو بالخروج أو بتغيير كلمة المرور.
+
+    public const REMEMBER_COOKIE = 'remember';
+    public const REMEMBER_DAYS = 30;
+
+    public static function remember(int $userId): void
+    {
+        $selector = bin2hex(random_bytes(12));
+        $validator = bin2hex(random_bytes(32));
+        DB::insert('remember_tokens', [
+            'user_id' => $userId, 'selector' => $selector, 'token_hash' => hash('sha256', $validator),
+            'device' => self::deviceLabel((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')), 'ua_hash' => self::fingerprint(),
+            'created_at' => date('Y-m-d H:i:s'), 'expires_at' => date('Y-m-d H:i:s', time() + 86400 * self::REMEMBER_DAYS),
+        ]);
+        self::setRememberCookie($selector . '.' . $validator, time() + 86400 * self::REMEMBER_DAYS);
+        $_SESSION['auth']['remember'] = $selector;
+    }
+
+    private static function setRememberCookie(string $value, int $expires): void
+    {
+        $_COOKIE[self::REMEMBER_COOKIE] = $value;
+        if ($value === '') {
+            unset($_COOKIE[self::REMEMBER_COOKIE]);
+        }
+        if (!headers_sent()) {
+            setcookie(self::REMEMBER_COOKIE, $value, ['expires' => $expires, 'path' => base_path_url() . '/',
+                'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax']);
+        }
+    }
+
+    /** @return array{0:string,1:string}|null */
+    private static function rememberCookie(): ?array
+    {
+        $c = $_COOKIE[self::REMEMBER_COOKIE] ?? null;
+        if (!is_string($c) || !preg_match('/^([a-f0-9]{24})\.([a-f0-9]{64})$/', $c, $m)) {
+            return null;
+        }
+        return [$m[1], $m[2]];
+    }
+
+    /** دخول صامت من كعكة «تذكرني» عند غياب الجلسة أو انتهائها */
+    private static function fromRemember(): bool
+    {
+        $c = self::rememberCookie();
+        if (!$c || PHP_SAPI === 'cli') {
+            return false;
+        }
+        [$selector, $validator] = $c;
+        $t = DB::one('SELECT * FROM remember_tokens WHERE selector = ?', [$selector]);
+        $ok = $t && $t['expires_at'] > date('Y-m-d H:i:s')
+            && hash_equals((string) $t['token_hash'], hash('sha256', $validator))
+            && hash_equals((string) $t['ua_hash'], self::fingerprint());
+        $u = $ok ? DB::one('SELECT id, role_id, school_id, is_active FROM users WHERE id = ?', [(int) $t['user_id']]) : null;
+        if (!$u || (int) $u['is_active'] !== 1 || (int) $u['role_id'] === self::OWNER) {
+            if ($t) {
+                DB::run('DELETE FROM remember_tokens WHERE id = ?', [(int) $t['id']]);
+            }
+            self::setRememberCookie('', time() - 3600);
+            return false;
+        }
+        Session::regenerate();
+        Csrf::rotate();
+        $_SESSION['auth'] = ['id' => (int) $u['id'], 'login_at' => time(), 'last_seen' => time(), 'fp' => self::fingerprint(), 'remember' => $selector];
+        DB::run('UPDATE remember_tokens SET last_used_at = ? WHERE id = ?', [date('Y-m-d H:i:s'), (int) $t['id']]);
+        DB::run('UPDATE users SET last_login_at = ? WHERE id = ?', [date('Y-m-d H:i:s'), (int) $u['id']]);
+        Audit::log('login_remember', 'user', (int) $u['id'], ['device' => $t['device']], $u['school_id'] === null ? null : (int) $u['school_id']);
+        self::$user = null;
+        Tenant::reset();
+        return true;
+    }
+
+    /** selector الجهاز الحالي إن كان دخوله بـ«تذكرني» */
+    public static function currentDevice(): ?string
+    {
+        return self::rememberCookie()[0] ?? null;
+    }
+
+    /** إلغاء «تذكرني» على هذا الجهاز (عند الخروج) */
+    public static function forgetDevice(): void
+    {
+        if ($c = self::rememberCookie()) {
+            DB::run('DELETE FROM remember_tokens WHERE selector = ?', [$c[0]]);
+        }
+        if (isset($_COOKIE[self::REMEMBER_COOKIE])) {
+            self::setRememberCookie('', time() - 3600);
+        }
+    }
+
+    /** إلغاء «تذكرني» لمستخدم على كل أجهزته، عدا جهاز واحد اختيارياً */
+    public static function forgetUser(int $userId, ?string $exceptSelector = null): int
+    {
+        return DB::run('DELETE FROM remember_tokens WHERE user_id = ? AND selector <> ?', [$userId, (string) $exceptSelector])->rowCount();
+    }
+
+    /** وصف قصير للجهاز من User-Agent: «Android · Chrome» */
+    public static function deviceLabel(string $ua): string
+    {
+        $os = match (true) {
+            str_contains($ua, 'Android') => 'Android',
+            (bool) preg_match('/iPhone|iPad|iPod/', $ua) => 'iPhone',
+            str_contains($ua, 'Windows') => 'Windows',
+            str_contains($ua, 'Mac OS') => 'Mac',
+            str_contains($ua, 'Linux') => 'Linux',
+            default => '?',
+        };
+        $br = match (true) {
+            str_contains($ua, 'SamsungBrowser') => 'Samsung',
+            str_contains($ua, 'Edg') => 'Edge',
+            str_contains($ua, 'OPR') || str_contains($ua, 'Opera') => 'Opera',
+            str_contains($ua, 'Firefox') => 'Firefox',
+            str_contains($ua, 'Chrome') => 'Chrome',
+            str_contains($ua, 'Safari') => 'Safari',
+            default => '',
+        };
+        return mb_substr(trim($os . ($br !== '' ? ' · ' . $br : '')), 0, 120);
+    }
+
     public static function logout(): void
     {
         self::$user = null;
@@ -190,20 +315,20 @@ final class Auth
     public static function passwordProblem(string $password, string $username = ''): ?string
     {
         if (mb_strlen($password) < 8) {
-            return 'كلمة المرور يجب ألا تقل عن 8 أحرف.';
+            return __('le_mot_de_passe_doit_contenir');
         }
         if (mb_strlen($password) > 128) {
-            return 'كلمة المرور طويلة جداً.';
+            return __('mot_de_passe_trop_long');
         }
         if (!preg_match('/\d/', $password) || !preg_match('/\D/', $password)) {
-            return 'كلمة المرور يجب أن تحتوي على أرقام وحروف معاً.';
+            return __('le_mot_de_passe_doit_contenir_2');
         }
         if ($username !== '' && mb_stripos($password, $username) !== false) {
-            return 'كلمة المرور يجب ألا تحتوي اسم المستخدم.';
+            return __('le_mot_de_passe_ne_doit');
         }
         $weak = ['12345678', 'password', 'password1', 'azerty123', 'qwerty123', '123456789', 'admin123'];
         if (in_array(mb_strtolower($password), $weak, true)) {
-            return 'كلمة المرور شائعة جداً، اختر غيرها.';
+            return __('mot_de_passe_trop_courant_choisissez');
         }
         return null;
     }

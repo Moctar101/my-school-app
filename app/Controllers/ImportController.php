@@ -15,7 +15,7 @@ use App\Models\Importer;
  */
 final class ImportController extends Controller
 {
-    private const TITLES = ['students' => 'استيراد التلاميذ', 'employees' => 'استيراد الموظفين والأساتذة'];
+    private const TITLES = ['students' => 'import.title.students', 'employees' => 'import.title.employees'];
     private const BACK = ['students' => '/students', 'employees' => '/employees'];
 
     public function students(): void { $this->page('students'); }
@@ -41,7 +41,7 @@ final class ImportController extends Controller
             $job = null;
         }
         if (!$job) {
-            $this->flash('warning', 'انتهت صلاحية عملية الاستيراد. ارفع الملف من جديد.');
+            $this->flash('warning', __('l_importation_a_expire_televersez_a'));
             $this->redirect($this->url($kind));
         }
         return $job;
@@ -52,9 +52,9 @@ final class ImportController extends Controller
         $job = $this->query('t') ? $this->job($kind) : null;
         $classes = $kind === 'students' ? ClassRoom::forYear() : [];
         $this->view('import/index', [
-            'pageTitle' => self::TITLES[$kind], 'kind' => $kind, 'job' => $job, 'base' => $this->url($kind), 'back' => self::BACK[$kind],
+            'pageTitle' => __(self::TITLES[$kind]), 'kind' => $kind, 'job' => $job, 'base' => $this->url($kind), 'back' => self::BACK[$kind],
             'summary' => $job ? Importer::summary($job) : null, 'classes' => $classes,
-            'columns' => Importer::COLUMNS[$kind], 'xlsx' => Spreadsheet::xlsxAvailable(),
+            'columns' => Importer::columns($kind), 'xlsx' => Spreadsheet::xlsxAvailable(),
         ]);
     }
 
@@ -67,18 +67,18 @@ final class ImportController extends Controller
             $lists = [];
             $extra = [];
             if ($kind === 'students') {
-                $lists[array_search('gender', $keys, true)] = ['ذكر', 'أنثى'];
-                $lists[array_search('guardian_relation', $keys, true)] = ['الأب', 'الأم', 'الأخ', 'العم', 'الخال', 'آخر'];
-                $lists[array_search('guardian2_relation', $keys, true)] = ['الأب', 'الأم', 'الأخ', 'العم', 'الخال', 'آخر'];
+                $lists[array_search('gender', $keys, true)] = [__('masculin'), __('feminin')];
+                $lists[array_search('guardian_relation', $keys, true)] = [__('pere'), __('mere'), __('frere'), __('oncle_paternel'), __('oncle_maternel'), __('autre')];
+                $lists[array_search('guardian2_relation', $keys, true)] = [__('pere'), __('mere'), __('frere'), __('oncle_paternel'), __('oncle_maternel'), __('autre')];
                 $names = array_column(ClassRoom::forYear(), 'name');
                 if ($names) {
                     // قائمة الأقسام في ورقة ثانية + قائمة منسدلة في عمود القسم
-                    $extra['الأقسام'] = array_merge(['الأقسام الموجودة'], $names);
-                    $lists[array_search('class', $keys, true)] = "'الأقسام'!\$A\$2:\$A\$" . (count($names) + 1);
+                    $extra[__('classes')] = array_merge([__('classes_existantes')], $names);
+                    $lists[array_search('class', $keys, true)] = __('classes_a_2_a') . (count($names) + 1);
                 }
             } else {
-                $lists[array_search('role', $keys, true)] = ['أستاذ', 'إداري', 'محاسب', 'عامل', 'أخرى'];
-                $lists[array_search('salary_type', $keys, true)] = ['شهري', 'بالساعة'];
+                $lists[array_search('role', $keys, true)] = [__('enseignant'), __('administratif'), __('comptable'), __('agent'), __('autres')];
+                $lists[array_search('salary_type', $keys, true)] = [__('mensuel'), __('a_l_heure')];
             }
             Spreadsheet::downloadXlsx($name . '.xlsx', $rows, $lists, $extra);
         }
@@ -89,7 +89,7 @@ final class ImportController extends Controller
     {
         $f = $_FILES['file'] ?? null;
         if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
-            $this->flash('danger', ($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? 'الملف أكبر من المسموح على الخادم.' : 'اختر ملف Excel (xlsx) أو CSV.');
+            $this->flash('danger', ($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? __('le_fichier_depasse_la_taille_autorisee') : __('choisissez_un_fichier_excel_xlsx_ou'));
             $this->redirect($this->url($kind));
         }
         @set_time_limit(60);
@@ -122,7 +122,7 @@ final class ImportController extends Controller
             }
         }
         Importer::save($job);
-        $this->flash('success', 'تم حفظ ربط الأقسام.');
+        $this->flash('success', __('correspondance_des_classes_enregistree'));
         $this->redirect($this->url($kind), ['t' => $job['token']]);
     }
 
@@ -133,7 +133,7 @@ final class ImportController extends Controller
         $ajax = str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
         $sum = Importer::summary($job);
         if (!$job['state']['started'] && $sum['unmapped'] > 0) {
-            $ajax ? $this->json(['error' => 'اربط الأقسام غير المعروفة أولاً.'], 422) : $this->flash('danger', 'اربط الأقسام غير المعروفة أولاً.');
+            $ajax ? $this->json(['error' => __('associez_d_abord_les_classes_inconnues')], 422) : $this->flash('danger', __('associez_d_abord_les_classes_inconnues'));
             $this->redirect($this->url($kind), ['t' => $job['token']]);
         }
         $p = $job['state']['finished'] ? ['finished' => true] + $job['state'] : Importer::runBatch($job);

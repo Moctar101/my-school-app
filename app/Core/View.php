@@ -48,8 +48,8 @@ final class View
     public static function error(int $code, string $message): void
     {
         http_response_code($code);
-        $titles = [403 => 'غير مسموح', 404 => 'غير موجود', 405 => 'طريقة غير مسموحة', 419 => 'انتهت صلاحية النموذج', 500 => 'خطأ في الخادم'];
-        $data = ['code' => $code, 'title' => $titles[$code] ?? 'خطأ', 'message' => $message, 'pageTitle' => $titles[$code] ?? 'خطأ'];
+        $titles = [403 => __('non_autorise_2'), 404 => __('introuvable'), 405 => __('methode_non_autorisee'), 419 => __('formulaire_expire'), 500 => __('erreur_du_serveur')];
+        $data = ['code' => $code, 'title' => $titles[$code] ?? __('erreur'), 'message' => $message, 'pageTitle' => $titles[$code] ?? __('erreur')];
         try {
             self::render('errors/error', $data, Auth::check() ? 'app' : 'auth');
         } catch (\Throwable $e) {

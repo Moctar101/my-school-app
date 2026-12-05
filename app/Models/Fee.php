@@ -15,27 +15,45 @@ use App\Core\Settings;
 final class Fee
 {
     public const TYPES = [
-        'monthly'      => 'رسوم شهرية',
-        'registration' => 'رسوم التسجيل',
-        'transport'    => 'النقل المدرسي',
-        'books'        => 'الكتب والأدوات',
-        'uniform'      => 'الزي المدرسي',
-        'exam'         => 'رسوم الامتحانات',
-        'other'        => 'رسوم أخرى',
+        'monthly'      => 'fee.type.monthly',
+        'registration' => 'fee.type.registration',
+        'transport'    => 'fee.type.transport',
+        'books'        => 'fee.type.books',
+        'uniform'      => 'fee.type.uniform',
+        'exam'         => 'fee.type.exam',
+        'other'        => 'fee.type.other',
     ];
 
     /** طرق الدفع الشائعة في موريتانيا */
     public const METHODS = [
-        'cash'    => 'نقداً',
-        'bankily' => 'بنكيلي',
-        'masrvi'  => 'مصرفي',
-        'sedad'   => 'سداد',
-        'bank'    => 'تحويل بنكي',
-        'cheque'  => 'شيك',
-        'other'   => 'أخرى',
+        'cash'    => 'fee.method.cash',
+        'bankily' => 'fee.method.bankily',
+        'masrvi'  => 'fee.method.masrvi',
+        'sedad'   => 'fee.method.sedad',
+        'bank'    => 'fee.method.bank',
+        'cheque'  => 'fee.method.cheque',
+        'other'   => 'fee.method.other',
     ];
 
-    public const STATUS_LABELS = ['paid' => 'مدفوع', 'partial' => 'جزئي', 'unpaid' => 'غير مدفوع', 'exempt' => 'معفى'];
+    public const STATUS_LABELS = ['paid' => 'fee.status.paid', 'partial' => 'fee.status.partial', 'unpaid' => 'fee.status.unpaid', 'exempt' => 'fee.status.exempt'];
+
+    /** @return array<string,string> مترجمة بلغة الواجهة */
+    public static function types(): array
+    {
+        return array_map(static fn($k) => __($k), self::TYPES);
+    }
+
+    /** @return array<string,string> مترجمة بلغة الواجهة */
+    public static function methods(): array
+    {
+        return array_map(static fn($k) => __($k), self::METHODS);
+    }
+
+    /** @return array<string,string> مترجمة بلغة الواجهة */
+    public static function statusLabels(): array
+    {
+        return array_map(static fn($k) => __($k), self::STATUS_LABELS);
+    }
 
     /**
      * الرسوم الشهرية المستحقة على تلميذ.
@@ -76,12 +94,12 @@ final class Fee
 
     public static function typeLabel(?string $type): string
     {
-        return self::TYPES[$type ?? 'monthly'] ?? (string) $type;
+        return isset(self::TYPES[$type ?? 'monthly']) ? __(self::TYPES[$type ?? 'monthly']) : (string) $type;
     }
 
     public static function methodLabel(?string $m): string
     {
-        return $m ? (self::METHODS[$m] ?? $m) : self::METHODS['cash'];
+        return $m ? (isset(self::METHODS[$m]) ? __(self::METHODS[$m]) : $m) : __(self::METHODS['cash']);
     }
 
     /** وصف سطر دفعة في الوصولات والسجلات */
@@ -89,7 +107,7 @@ final class Fee
     {
         $type = $p['fee_type'] ?? 'monthly';
         if ($type === 'monthly') {
-            return 'رسوم شهر ' . month_name((int) substr((string) $p['period'], 5, 2)) . ' ' . substr((string) $p['period'], 0, 4);
+            return __('frais_du_mois') . month_name((int) substr((string) $p['period'], 5, 2)) . ' ' . substr((string) $p['period'], 0, 4);
         }
         return self::typeLabel($type);
     }

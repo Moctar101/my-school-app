@@ -19,7 +19,10 @@ final class Importer
     public const BATCH = 100;
     public const KINDS = ['students', 'employees'];
 
-    /** الأعمدة: المفتاح => [العنوان في القالب، أسماء بديلة مقبولة، إجباري؟، مثال] */
+    /**
+     * الأعمدة: المفتاح => [العنوان العربي، أسماء بديلة مقبولة، إجباري؟، مثال]  (i18n-data: أسماء أعمدة مقبولة في الملفات)
+     * العنوان والمثال المعروضان بلغة الواجهة من columns()؛ والعنوان بالعربية والفرنسية مقبول دائماً.
+     */
     public const COLUMNS = [
         'students' => [
             'full_name'          => ['الاسم الكامل', ['الاسم', 'اسم التلميذ', 'الاسم واللقب', 'اسم الطالب', 'الاسم الثلاثي'], true, 'مثال: أحمد ولد محمد'],
@@ -50,14 +53,15 @@ final class Importer
     ];
 
     private const GENDERS = ['ذكر' => 'male', 'ذ' => 'male', 'm' => 'male', 'male' => 'male', 'h' => 'male', 'homme' => 'male', 'garcon' => 'male', 'ولد' => 'male',
-        'انثي' => 'female', 'انثى' => 'female', 'ا' => 'female', 'f' => 'female', 'female' => 'female', 'femme' => 'female', 'fille' => 'female', 'بنت' => 'female'];
+        'انثي' => 'female', 'انثى' => 'female', 'ا' => 'female', 'f' => 'female', 'female' => 'female', 'femme' => 'female', 'fille' => 'female', 'بنت' => 'female', 'masculin' => 'male', 'feminin' => 'female'];
     private const RELATIONS = ['الاب' => 'father', 'اب' => 'father', 'والد' => 'father', 'الوالد' => 'father', 'pere' => 'father',
         'الام' => 'mother', 'ام' => 'mother', 'الوالده' => 'mother', 'mere' => 'mother', 'الاخ' => 'brother', 'اخ' => 'brother', 'الاخت' => 'other',
-        'العم' => 'uncle', 'الخال' => 'uncle', 'عم' => 'uncle', 'خال' => 'uncle', 'العم/الخال' => 'uncle'];
+        'العم' => 'uncle', 'الخال' => 'uncle', 'عم' => 'uncle', 'خال' => 'uncle', 'العم/الخال' => 'uncle', 'frere' => 'brother', 'oncle' => 'uncle', 'autre' => 'other'];
     private const ROLES = ['استاذ' => 'teacher', 'الاستاذ' => 'teacher', 'معلم' => 'teacher', 'مدرس' => 'teacher', 'استاذه' => 'teacher', 'معلمه' => 'teacher', 'teacher' => 'teacher', 'professeur' => 'teacher',
         'اداري' => 'admin', 'مدير' => 'admin', 'المدير' => 'admin', 'مراقب' => 'admin', 'سكرتير' => 'admin', 'admin' => 'admin',
         'محاسب' => 'accountant', 'accountant' => 'accountant', 'عامل' => 'staff', 'حارس' => 'staff', 'منظف' => 'staff', 'سائق' => 'staff', 'staff' => 'staff',
-        'اخري' => 'other', 'اخرى' => 'other', 'other' => 'other'];
+        'اخري' => 'other', 'اخرى' => 'other', 'other' => 'other',
+        'enseignant' => 'teacher', 'administratif' => 'admin', 'comptable' => 'accountant', 'agent' => 'staff', 'autre' => 'other', 'autres' => 'other'];
 
     /** تطبيع نص عربي للمقارنة: بلا تشكيل ولا همزات ولا رموز، ة=ه، ى=ي */
     public static function norm(string $s): string
@@ -65,7 +69,7 @@ final class Importer
         $s = mb_strtolower(trim($s));
         $s = (string) preg_replace('/[\x{064B}-\x{0652}\x{0640}\x{200C}-\x{200F}*]/u', '', $s);
         $s = (string) preg_replace('/\(.*?\)/u', '', $s);
-        $s = strtr($s, ['أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ٱ' => 'ا', 'ة' => 'ه', 'ى' => 'ي', 'ؤ' => 'و', 'ئ' => 'ي', 'é' => 'e', 'è' => 'e']);
+        $s = strtr($s, ['أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ٱ' => 'ا', 'ة' => 'ه', 'ى' => 'ي', 'ؤ' => 'و', 'ئ' => 'ي', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'à' => 'a', 'ç' => 'c', '\'' => ' ']); // i18n-data: تطبيع الحروف والأرقام العربية
         $s = (string) preg_replace('/[^\p{L}\p{N}\/]+/u', ' ', $s);
         return trim((string) preg_replace('/\s+/u', ' ', $s));
     }
@@ -84,7 +88,7 @@ final class Importer
     private static function path(string $token): string
     {
         if (!preg_match('/^[a-f0-9]{24}$/', $token)) {
-            throw new \RuntimeException('عملية استيراد غير صالحة.');
+            throw new \RuntimeException(__('imp.err.bad_job'));
         }
         return self::dir() . '/' . sid() . '-' . Auth::id() . '-' . $token . '.json';
     }
@@ -116,9 +120,21 @@ final class Importer
 
     // ------------------------------------------------------------------ القالب
 
+    /** الأعمدة بلغة الواجهة: [العنوان، كل الأسماء المقبولة، إجباري؟، مثال] */
+    public static function columns(string $kind): array
+    {
+        $out = [];
+        foreach (self::COLUMNS[$kind] as $key => [$label, $aliases, $required, $example]) {
+            $k = 'imp.' . $kind . '.' . $key;
+            $ex = $example !== '' && preg_match('/\p{Arabic}/u', $example) ? __($k . '.ex') : $example;
+            $out[$key] = [__($k), array_merge($aliases, [$label, \App\Core\Lang::get($k, [], 'fr')]), $required, $ex];
+        }
+        return $out;
+    }
+
     public static function templateRows(string $kind): array
     {
-        $cols = self::COLUMNS[$kind];
+        $cols = self::columns($kind);
         return [
             array_map(static fn($c) => $c[0] . ($c[2] ? ' *' : ''), array_values($cols)),
             array_map(static fn($c) => $c[3], array_values($cols)),
@@ -136,18 +152,18 @@ final class Importer
             array_shift($rows);
         }
         if (!$rows) {
-            throw new \RuntimeException('الملف لا يحتوي بيانات.');
+            throw new \RuntimeException(__('imp.err.empty'));
         }
         $header = array_shift($rows);
         $map = self::mapHeader($kind, $header);
         $missing = [];
-        foreach (self::COLUMNS[$kind] as $key => [$label, , $required]) {
+        foreach (self::columns($kind) as $key => [$label, , $required]) {
             if ($required && !isset($map[$key])) {
                 $missing[] = '«' . $label . '»';
             }
         }
         if ($missing) {
-            throw new \RuntimeException('أعمدة إجبارية غير موجودة في السطر الأول: ' . implode('، ', $missing) . '. استعمل القالب.');
+            throw new \RuntimeException(__('imp.err.missing_cols', ['cols' => implode(', ', $missing)]));
         }
 
         $records = [];
@@ -161,16 +177,16 @@ final class Importer
             if (!array_filter($raw, static fn($v) => $v !== '')) {
                 continue;   // سطر فارغ
             }
-            if (str_starts_with($raw['full_name'] ?? '', 'مثال')) {
+            if (preg_match('/^(مثال|exemple)/iu', $raw['full_name'] ?? '')) { // i18n-data
                 continue;   // سطر المثال في القالب
             }
             $records[] = ['line' => $line, 'raw' => $raw] + ($kind === 'students' ? self::checkStudent($raw) : self::checkEmployee($raw));
         }
         if (!$records) {
-            throw new \RuntimeException('لا أسطر بيانات تحت العناوين.');
+            throw new \RuntimeException(__('imp.err.no_rows'));
         }
         if (count($records) > \App\Core\Spreadsheet::MAX_ROWS) {
-            throw new \RuntimeException('أكثر من ' . \App\Core\Spreadsheet::MAX_ROWS . ' سطر: قسّم الملف.');
+            throw new \RuntimeException(__('imp.err.too_many', ['n' => \App\Core\Spreadsheet::MAX_ROWS]));
         }
         $kind === 'students' ? self::duplicatesStudents($records) : self::duplicatesEmployees($records);
 
@@ -195,7 +211,7 @@ final class Importer
             if ($n === '') {
                 continue;
             }
-            foreach (self::COLUMNS[$kind] as $key => [$label, $aliases]) {
+            foreach (self::columns($kind) as $key => [$label, $aliases]) {
                 if (isset($map[$key])) {
                     continue;
                 }
@@ -213,7 +229,7 @@ final class Importer
     /** تاريخ بصيغ شائعة: 2015-03-21، 21/03/2015، 21-3-2015، رقم تسلسلي من Excel */
     public static function date(string $v): ?string
     {
-        $v = trim(strtr($v, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']));
+        $v = trim(strtr($v, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9'])); // i18n-data: تطبيع الحروف والأرقام العربية
         if ($v === '') {
             return null;
         }
@@ -232,7 +248,7 @@ final class Importer
 
     private static function digits(string $v): string
     {
-        $v = strtr($v, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']);
+        $v = strtr($v, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']); // i18n-data: تطبيع الحروف والأرقام العربية
         return (string) preg_replace('/[\s\-.]/', '', $v);
     }
 
@@ -244,14 +260,14 @@ final class Importer
         $g = self::norm($raw['gender'] ?? '');
         $d['gender'] = self::GENDERS[$g] ?? null;
         if ($d['gender'] === null) {
-            $err[] = 'الجنس: اكتب «ذكر» أو «أنثى»';
+            $err[] = __('imp.err.gender');
         }
         $bd = self::date($raw['birth_date'] ?? '');
         if ($bd === 'invalid') {
-            $err[] = 'تاريخ الميلاد غير مفهوم (اكتبه 2015-03-21 أو 21/03/2015)';
+            $err[] = __('imp.err.birth_date');
             $bd = null;
         } elseif ($bd !== null && $bd > date('Y-m-d')) {
-            $err[] = 'تاريخ الميلاد في المستقبل';
+            $err[] = __('imp.err.birth_future');
         }
         $d['birth_date'] = $bd;
         foreach (['guardian_relation', 'guardian2_relation'] as $k) {
@@ -273,7 +289,7 @@ final class Importer
         $d += $v;
         $d['class'] = trim((string) ($raw['class'] ?? ''));
         if ($d['class'] === '') {
-            $e['class'] = 'القسم فارغ';
+            $e['class'] = __('imp.err.class_empty');
         }
         return ['d' => $d, 'err' => array_merge($err, array_values($e)), 'dup' => null];
     }
@@ -285,13 +301,13 @@ final class Importer
         $role = self::norm($raw['role'] ?? '');
         $d['role'] = self::ROLES[$role] ?? null;
         if ($d['role'] === null) {
-            $err[] = 'الوظيفة: أستاذ، إداري، محاسب، عامل أو أخرى';
+            $err[] = __('imp.err.role');
         }
         $st = self::norm($raw['salary_type'] ?? '');
-        $d['salary_type'] = in_array($st, ['بالساعه', 'ساعه', 'ساعي', 'hourly'], true) ? 'hourly' : 'monthly';
+        $d['salary_type'] = in_array($st, ['بالساعه', 'ساعه', 'ساعي', 'hourly', 'horaire', 'a l heure', 'heure'], true) /* i18n-data */ ? 'hourly' : 'monthly';
         $hd = self::date($raw['hire_date'] ?? '');
         if ($hd === 'invalid') {
-            $err[] = 'تاريخ التوظيف غير مفهوم';
+            $err[] = __('imp.err.hire_date');
             $hd = null;
         }
         $d['hire_date'] = $hd;
@@ -312,14 +328,14 @@ final class Importer
     {
         $byNid = $byNameDate = $byNumber = [];
         foreach (DB::all('SELECT id, full_name, birth_date, national_id, school_number FROM students WHERE school_id = ?', [sid()]) as $s) {
-            $label = 'موجود مسبقاً: ' . $s['full_name'] . ' (رقم ' . $s['school_number'] . ')';
+            $label = __('imp.dup.exists_num', ['name' => $s['full_name'], 'num' => $s['school_number']]);
             if ($s['national_id']) {
                 $byNid[$s['national_id']] = $label;
             }
             if ($s['birth_date']) {
                 $byNameDate[self::norm($s['full_name']) . '|' . $s['birth_date']] = $label;
             }
-            $byNumber[(string) $s['school_number']] = 'الرقم المدرسي مستعمل لـ ' . $s['full_name'];
+            $byNumber[(string) $s['school_number']] = __('imp.dup.number_used', ['name' => $s['full_name']]);
         }
         foreach ($records as &$r) {
             $d = $r['d'];
@@ -336,7 +352,7 @@ final class Importer
                 $r['err'][] = $byNumber[(string) $d['school_number']];
                 continue;
             }
-            $self = 'مكرر في الملف (السطر ' . $r['line'] . ')';
+            $self = __('imp.dup.in_file', ['line' => $r['line']]);
             if ($d['national_id']) {
                 $byNid[$d['national_id']] = $self;
             }
@@ -344,7 +360,7 @@ final class Importer
                 $byNameDate[$nd] = $self;
             }
             if ($d['school_number']) {
-                $byNumber[(string) $d['school_number']] = 'الرقم المدرسي مكرر في الملف (السطر ' . $r['line'] . ')';
+                $byNumber[(string) $d['school_number']] = __('imp.dup.number_in_file', ['line' => $r['line']]);
             }
         }
     }
@@ -354,8 +370,8 @@ final class Importer
     {
         $seen = [];
         foreach (DB::all('SELECT full_name, phone FROM employees WHERE school_id = ?', [sid()]) as $e) {
-            $seen[self::norm($e['full_name']) . '|' . $e['phone']] = 'موجود مسبقاً: ' . $e['full_name'];
-            $seen[self::norm($e['full_name']) . '|*'] = 'موجود مسبقاً: ' . $e['full_name'];
+            $seen[self::norm($e['full_name']) . '|' . $e['phone']] = __('imp.dup.exists', ['name' => $e['full_name']]);
+            $seen[self::norm($e['full_name']) . '|*'] = __('imp.dup.exists', ['name' => $e['full_name']]);
         }
         foreach ($records as &$r) {
             if ($r['err']) {
@@ -368,7 +384,7 @@ final class Importer
                 $r['dup'] = $hit;
                 continue;
             }
-            $seen[$k] = $seen[$n . '|*'] = 'مكرر في الملف (السطر ' . $r['line'] . ')';
+            $seen[$k] = $seen[$n . '|*'] = __('imp.dup.in_file', ['line' => $r['line']]);
         }
     }
 
@@ -378,7 +394,7 @@ final class Importer
         $classes = ClassRoom::forYear();
         $byName = $byLevel = [];
         foreach ($classes as $c) {
-            foreach ([$c['name'], Curriculum::LEVELS[$c['level_code']] ?? '', Curriculum::SHORT[$c['level_code']] ?? '', $c['level_code']] as $alias) {
+            foreach ([$c['name'], Curriculum::LEVELS[$c['level_code']] ?? '', Curriculum::LEVELS_FR[$c['level_code']] ?? '', Curriculum::SHORT[$c['level_code']] ?? '', $c['level_code']] as $alias) {
                 if ($alias !== '' && $alias !== null) {
                     $byName[self::norm((string) $alias)][] = (int) $c['id'];
                 }
@@ -456,7 +472,7 @@ final class Importer
                     if ($job['kind'] === 'students') {
                         $class = $classes[(int) $job['classes'][$d['class']]] ?? null;
                         if (!$class) {
-                            throw new \RuntimeException('القسم لم يعد موجوداً');
+                            throw new \RuntimeException(__('imp.err.class_gone'));
                         }
                         $num = $d['school_number'] ?: $nextNumber++;
                         $stu = DB::insert('students', [
@@ -484,7 +500,7 @@ final class Importer
                     // مثلاً: رقم وطني أُضيف لتلميذ آخر منذ المعاينة. السطر يُتخطى ويُذكر في النتيجة.
                     $st['skipped']++;
                     $st['failed'][] = ['line' => $r['line'], 'name' => $d['full_name'],
-                        'why' => $e instanceof \PDOException ? 'تعارض مع بيانات موجودة (رقم مكرر)' : $e->getMessage()];
+                        'why' => $e instanceof \PDOException ? __('imp.err.conflict') : $e->getMessage()];
                 }
             }
         });
