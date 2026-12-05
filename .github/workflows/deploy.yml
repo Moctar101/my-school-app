@@ -1,0 +1,56 @@
+# نشر يدوي إلى InfinityFree عبر FTP — لا يعمل إلا بضغط «Run workflow» من تبويب Actions.
+# الأسرار المطلوبة (Settings ← Secrets and variables ← Actions):
+#   FTP_SERVER    مثل ftpupload.net
+#   FTP_USERNAME  مثل if0_12345678
+#   FTP_PASSWORD  كلمة مرور الاستضافة (vPanel)
+name: Deploy to InfinityFree
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'تجربة فقط (يعرض ما سيُرفع دون رفع)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          S: ${{ secrets.FTP_SERVER }}
+          U: ${{ secrets.FTP_USERNAME }}
+          P: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          [ -n "$S" ] && [ -n "$U" ] && [ -n "$P" ] || { echo "::error::أضف FTP_SERVER و FTP_USERNAME و FTP_PASSWORD في أسرار المستودع"; exit 1; }
+      - name: Upload via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          server-dir: htdocs/
+          dry-run: ${{ inputs.dry_run }}
+          # لا تُرفع ولا تُحذف: إعدادات الخادم، بيانات التشغيل (الصور والسجلات)، والاختبارات والتقارير
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            app/config/config.php
+            storage/**
+            tests/**
+            audit/**
+            docs/**
+            phpstan.neon
+            README.md
